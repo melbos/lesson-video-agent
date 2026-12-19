@@ -1,0 +1,28 @@
+{
+  "title": "Pronunciation probe: WordPress terms",
+  "voice": "af_heart",
+  "scenes": [
+    {
+      "type": "title",
+      "heading": "Terms",
+      "narration": "Call register_post_meta on the init hook."
+    },
+    {
+      "type": "title",
+      "heading": "Terms",
+      "narration": "Use wp_enqueue_script, then check current_user_can before saving.",
+      "say": "Use W P en-cue script, then check current_user_can before saving."
+    },
+    {
+      "type": "title",
+      "heading": "Terms",
+      "narration": "Gutenberg, WooCommerce, WP-CLI, dbDelta and the REST API."
+    },
+    {
+      "type": "title",
+      "heading": "Terms",
+      "narration": "Escape output with esc_html and esc_attr.",
+      "say": "Escape output with esc_html and esc attribute."
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+.DS_Store
+examples/*/out/
+assets/*.png
+assets/*.woff2

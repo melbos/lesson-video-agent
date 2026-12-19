@@ -1,0 +1,6 @@
+kokoro==0.9.4
+torch==2.8.0  # torch 2.9+ breaks a Kokoro dependency (torch.jit.script)
+soundfile
+numpy
+faster-whisper==1.2.1
+pygments

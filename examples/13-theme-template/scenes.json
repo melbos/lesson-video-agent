@@ -1,0 +1,64 @@
+{
+  "title": "Rendering plugin data: Theme template",
+  "source": "intermediate-plugin-developer-lessons: lessons/13-rendering-plugin-data.md, section 'Theme template'",
+  "voice": "af_heart",
+  "scenes": [
+    {
+      "type": "intro",
+      "kicker": "Rendering plugin data",
+      "heading": "Theme templates",
+      "narration": "The most common way to display information from WordPress is to use specific theme template files.",
+      "sub": "Intermediate Plugin Developer pathway"
+    },
+    {
+      "type": "code",
+      "file": "single-book.php",
+      "narration": "In the bookstore example plugin, that meant registering a custom post type for books. Here's a single-book.php template a theme could provide to display one."
+    },
+    {
+      "type": "tree",
+      "heading": "Your theme",
+      "items": [
+        "theme/",
+        "  archive-book.php",
+        "  single-book.php"
+      ],
+      "narration": "You could add archive-book.php alongside it to render a books archive too. WordPress's template hierarchy picks both up automatically once your plugin registers the book post type, with no extra wiring required."
+    },
+    {
+      "type": "code",
+      "file": "single-book.php",
+      "highlight": [
+        "12-18"
+      ],
+      "must_contain": [
+        "while ( have_posts() )",
+        "endwhile"
+      ],
+      "narration": "This example is deliberately just the standard WordPress Loop."
+    },
+    {
+      "type": "code",
+      "file": "single-book.php",
+      "highlight": [
+        "14",
+        "16"
+      ],
+      "must_contain": [
+        "the_title()",
+        "the_content()"
+      ],
+      "narration": "There's nothing bookstore-specific about it yet. Your plugin's job is registering the book post type and its data. A theme decides how, and whether, to build a dedicated template for it at all."
+    },
+    {
+      "type": "chain",
+      "heading": "Template fallback",
+      "items": [
+        "single-book.php",
+        "single.php",
+        "index.php"
+      ],
+      "narration": "If no single-book.php exists, WordPress falls back to the theme's generic single.php, which is exactly why this approach hands control to whoever builds the theme."
+    }
+  ]
+}
