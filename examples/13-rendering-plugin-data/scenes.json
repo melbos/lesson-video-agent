@@ -1,0 +1,301 @@
+{
+  "title": "Rendering plugin data",
+  "source": "intermediate-plugin-developer-lessons: lessons/13-rendering-plugin-data.md (full lesson)",
+  "voice": "af_heart",
+  "scenes": [
+    {
+      "type": "intro",
+      "kicker": "Intermediate Plugin Developer",
+      "heading": "Rendering plugin data",
+      "narration": "When developing custom plugins, there may be instances where you need to render information on the front end of a WordPress site. WordPress gives you several ways to do it."
+    },
+    {
+      "type": "bullets",
+      "heading": "Learning objectives",
+      "items": [
+        "Recognize six ways a plugin can render its data",
+        "Choose an approach by who controls where data appears",
+        "Build a shortcode and a template tag that output data safely",
+        "Explain the checks a the_content filter needs"
+      ],
+      "narration": "By the end of this lesson, you will be able to recognize six ways a plugin can render its data, choose an approach by asking who should control where it appears, build a shortcode and a template tag that output book data safely, and explain why a filter on the content needs a few extra checks."
+    },
+    {
+      "type": "chain",
+      "heading": "Who decides where the data appears?",
+      "items": [
+        "Site owner",
+        "Theme developer",
+        "Your plugin"
+      ],
+      "narration": "The right approach depends less on the code than on a simple question: who should control where this data appears? The site owner, the theme developer, or your plugin itself?"
+    },
+    {
+      "type": "divider",
+      "kicker": "Approach 1",
+      "heading": "Theme templates",
+      "narration": "The most common way to display information from WordPress is to use specific theme template files."
+    },
+    {
+      "type": "code",
+      "file": "single-book.php",
+      "narration": "In the bookstore example plugin, you registered a custom post type for books. Here's a single-book.php template a theme could provide to display one.",
+      "say": "In the bookstore example plugin, you registered a custom post type for books. Here's a single book dot P H P template a theme could provide to display one."
+    },
+    {
+      "type": "code",
+      "file": "single-book.php",
+      "highlight": [
+        "12-18"
+      ],
+      "must_contain": [
+        "while ( have_posts() )",
+        "endwhile"
+      ],
+      "narration": "This example is deliberately just the standard WordPress Loop. There's nothing bookstore-specific about it yet. Your plugin's job is registering the book post type and its data. A theme decides how, and whether, to build a dedicated template for it."
+    },
+    {
+      "type": "tree",
+      "heading": "Your theme",
+      "items": [
+        "theme/",
+        "  archive-book.php",
+        "  single-book.php"
+      ],
+      "narration": "You could add archive-book.php alongside it to render a books archive too. The template hierarchy picks both up automatically once your plugin registers the book post type.",
+      "say": "You could add archive book dot P H P alongside it to render a books archive too. The template hierarchy picks both up automatically once your plugin registers the book post type."
+    },
+    {
+      "type": "chain",
+      "heading": "Template fallback",
+      "items": [
+        "single-book.php",
+        "single.php",
+        "index.php"
+      ],
+      "narration": "If no single-book.php exists, WordPress falls back to the theme's generic single.php, which is why this approach hands control to whoever builds the theme.",
+      "say": "If no single book dot P H P exists, WordPress falls back to the theme's generic single dot P H P, which is why this approach hands control to whoever builds the theme."
+    },
+    {
+      "type": "divider",
+      "kicker": "Approach 2",
+      "heading": "Site Editor templates",
+      "narration": "It is also possible to create a custom template in the Site Editor."
+    },
+    {
+      "type": "code",
+      "file": "single-book.html",
+      "narration": "Behind the scenes, it's saved as block markup, a mix of HTML and HTML comments describing which blocks to use, rather than the PHP you'd write by hand for a classic theme template."
+    },
+    {
+      "type": "code",
+      "file": "single-book.html",
+      "highlight": [
+        "5-7"
+      ],
+      "must_contain": [
+        "wp:post-title",
+        "wp:post-content"
+      ],
+      "narration": "You'll likely never write this markup by hand. It's what the Site Editor generates as you drag blocks like Post Title and Post Content into place."
+    },
+    {
+      "type": "tree",
+      "heading": "Your block theme",
+      "items": [
+        "theme/",
+        "  templates/",
+        "    single-book.html"
+      ],
+      "narration": "When you register a custom post type, the Site Editor offers to create archive and single item templates for it. Your theme could also ship this same markup pre-built, as an HTML file in a templates folder."
+    },
+    {
+      "type": "divider",
+      "kicker": "Approach 3",
+      "heading": "Custom blocks",
+      "narration": "Another way to render information from a plugin is to use a dynamic block: one that runs PHP on the server every time it's displayed."
+    },
+    {
+      "type": "code",
+      "file": "block.json",
+      "highlight": [
+        "10"
+      ],
+      "must_contain": [
+        "\"render\": \"file:./render.php\""
+      ],
+      "narration": "Here's a block that displays a book's price. The render field in block.json points at a PHP file, which is what makes this a dynamic block.",
+      "say": "Here's a block that displays a book's price. The render field in block dot JSON points at a PHP file, which is what makes this a dynamic block."
+    },
+    {
+      "type": "code",
+      "file": "block.json",
+      "highlight": [
+        "9"
+      ],
+      "must_contain": [
+        "usesContext"
+      ],
+      "narration": "usesContext with postId gives the block access to the ID of the post it's displayed within, without you having to pass that value around manually.",
+      "say": "Uses context, with post I D, gives the block access to the I D of the post it's displayed within, without you having to pass that value around manually."
+    },
+    {
+      "type": "code",
+      "file": "render.php",
+      "highlight": [
+        "17"
+      ],
+      "must_contain": [
+        "get_block_wrapper_attributes()"
+      ],
+      "narration": "get_block_wrapper_attributes outputs the class and style attributes WordPress expects a block to have. Skipping it means your block quietly ignores the settings a site owner sets in the editor.",
+      "say": "Get block wrapper attributes outputs the class and style attributes WordPress expects a block to have. Skipping it means your block quietly ignores the settings a site owner sets in the editor."
+    },
+    {
+      "type": "code",
+      "file": "render.php",
+      "highlight": [
+        "13-15"
+      ],
+      "must_contain": [
+        "return '';"
+      ],
+      "narration": "Returning an empty string when there's no price avoids rendering an empty wrapper element for books that don't have one set."
+    },
+    {
+      "type": "divider",
+      "kicker": "Approach 4",
+      "heading": "Shortcodes",
+      "narration": "Before the block editor, plugins commonly used, and still do, a lighter-weight alternative: shortcodes."
+    },
+    {
+      "type": "code",
+      "file": "book-list-1.php",
+      "label": "book-list shortcode (part 1)",
+      "highlight": [
+        "1"
+      ],
+      "must_contain": [
+        "add_shortcode( 'book_list'"
+      ],
+      "narration": "A shortcode is a small piece of text in square brackets that a site owner places inside a post or page. A site owner could add book_list with an author attribute, and this shortcode would render a filtered list of books.",
+      "say": "A shortcode is a small piece of text in square brackets that a site owner places inside a post or page. A site owner could add book list, with an author attribute, and this shortcode would render a filtered list of books."
+    },
+    {
+      "type": "code",
+      "file": "book-list-1.php",
+      "label": "book-list shortcode (part 1)",
+      "highlight": [
+        "4-6"
+      ],
+      "must_contain": [
+        "shortcode_atts("
+      ],
+      "narration": "shortcode_atts merges the attributes a user supplies with your own defaults, so the attributes array always has predictable keys.",
+      "say": "Shortcode atts merges the attributes a user supplies with your own defaults, so the attributes array always has predictable keys."
+    },
+    {
+      "type": "code",
+      "file": "book-list-1.php",
+      "label": "book-list shortcode (part 1)",
+      "highlight": [
+        "13-20"
+      ],
+      "must_contain": [
+        "'meta_query'",
+        "sanitize_text_field("
+      ],
+      "narration": "The author filter uses meta_query, the current recommended approach, and the incoming author attribute is sanitized, because a shortcode attribute is user-supplied content.",
+      "say": "The author filter uses meta query, the current recommended approach, and the incoming author attribute is sanitized, because a shortcode attribute is user-supplied content."
+    },
+    {
+      "type": "code",
+      "file": "book-list-2.php",
+      "label": "book-list shortcode (part 2)",
+      "highlight": [
+        "7",
+        "15"
+      ],
+      "must_contain": [
+        "ob_start();",
+        "return ob_get_clean();"
+      ],
+      "narration": "The function returns its output rather than echoing it, so WordPress can insert it at the correct position in the content. Output buffering makes it easy to write that HTML as a readable block of markup."
+    },
+    {
+      "type": "divider",
+      "kicker": "Approach 5",
+      "heading": "Template tags",
+      "narration": "Sometimes the person you're handing control to is a theme developer, and what they need is a building block they can drop into their own templates."
+    },
+    {
+      "type": "code",
+      "file": "template-tags.php",
+      "narration": "A template tag is simply a PHP function, provided by your plugin, that a theme can call inside its template files, in much the same way as core template tags like the_title.",
+      "say": "A template tag is simply a PHP function, provided by your plugin, that a theme can call inside its template files, in much the same way as core template tags like the title."
+    },
+    {
+      "type": "code",
+      "file": "template-tags.php",
+      "highlight": [
+        "1-3",
+        "5-9"
+      ],
+      "must_contain": [
+        "function bookstore_the_price()",
+        "function bookstore_get_the_price()"
+      ],
+      "narration": "Notice the pair: bookstore_the_price echoes the value, matching core's naming convention, while bookstore_get_the_price returns it, so a theme can use it in its own logic.",
+      "say": "Notice the pair: bookstore the price echoes the value, matching core's naming convention, while bookstore get the price returns it, so a theme can use it in its own logic."
+    },
+    {
+      "type": "divider",
+      "kicker": "Approach 6",
+      "heading": "Hooking into post content",
+      "narration": "Every approach so far has needed someone else to act. Sometimes your plugin needs to guarantee its data shows up on its own."
+    },
+    {
+      "type": "code",
+      "file": "content-filter.php",
+      "highlight": [
+        "1"
+      ],
+      "must_contain": [
+        "add_filter( 'the_content'"
+      ],
+      "narration": "This works by hooking into the the_content filter, which runs every time a post or page's content is displayed, so your function can append to that content.",
+      "say": "This works by hooking into the the content filter, which runs every time a post or page's content is displayed, so your function can append to that content."
+    },
+    {
+      "type": "code",
+      "file": "content-filter.php",
+      "highlight": [
+        "3-5"
+      ],
+      "must_contain": [
+        "is_singular( 'book' )",
+        "in_the_loop()",
+        "is_main_query()"
+      ],
+      "narration": "These checks matter. Because the_content runs anywhere post content is displayed, they make sure the price is only appended once, on the actual single book page.",
+      "say": "These checks matter. Because the content runs anywhere post content is displayed, they make sure the price is only appended once, on the actual single book page."
+    },
+    {
+      "type": "tree",
+      "heading": "Who decides?",
+      "items": [
+        "Site owner:      templates, blocks, shortcodes",
+        "Theme developer: template tags",
+        "Your plugin:     the_content filter"
+      ],
+      "narration": "So, sort these approaches by who's in control. The site owner decides with templates, blocks and shortcodes. The theme developer decides with template tags. Your plugin decides when it hooks into the_content.",
+      "say": "So, sort these approaches by who's in control. The site owner decides with templates, blocks and shortcodes. The theme developer decides with template tags. Your plugin decides when it hooks into the content."
+    },
+    {
+      "type": "divider",
+      "kicker": "Next",
+      "heading": "The WordPress REST API",
+      "narration": "If your plugin's data needs to update in the browser without a full page reload, none of these approaches are the right tool. That's a job for the WordPress REST API, which you'll learn about in the next module."
+    }
+  ]
+}

@@ -2,22 +2,23 @@
 
 A proof of concept that turns a lesson script into a **draft** lesson video: slides, code with highlighted lines, captions, and AI-generated narration. It then checks its own output, so a human reviewer knows where to listen first.
 
-I built it while drafting lessons for the [Intermediate Plugin Developer learning pathway](https://github.com/WordPress/Learn/issues/2044) on Learn WordPress. It is a draft tool, not an official Training team tool, and AI narration on Learn WordPress is still [an open question for the team](https://github.com/WordPress/Learn/issues/2044#issuecomment-7866338676).
+I built it while drafting lessons for the [Intermediate Plugin Developer learning pathway](https://github.com/WordPress/Learn/issues/2044) on Learn WordPress. It is a draft tool, not an official Training team tool. Training team members [supported AI narration for lesson videos](https://github.com/WordPress/Learn/issues/2044) in December 2026; details such as disclosure are still being agreed.
 
-![A code scene with the WordPress Loop highlighted](docs/code-highlight.png)
+![A code scene with the WordPress Loop highlighted in a light editor window](docs/code-highlight.png)
 
 ## What it does
 
 From a `scenes.json` file (one entry per narration beat, like a production-notes table) it:
 
-1. **Renders each scene** as a 1920×1080 image with headless Chrome: intro slide, title divider, code with highlighted lines, file tree, or fallback chain. Code uses a light theme, following the Training team's [Video best practices](https://make.wordpress.org/training/handbook/guidelines/video-best-practices/).
+1. **Renders each scene** as a 1920×1080 image with headless Chrome, in the Learn WordPress lesson style (see [Style](#style)): title card, section card, bullet slide, code in a light editor window with highlighted lines, file tree, or fallback chain.
 2. **Generates narration** for each scene locally with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (open weights, Apache 2.0). No text is sent to a third-party service. Each scene lasts as long as its narration.
 3. **Writes captions** (SRT and VTT) from the script, and embeds them in the video.
-4. **Assembles** `video.mp4` with ffmpeg, plus a draft thumbnail.
+4. **Assembles** `video.mp4` with ffmpeg, and writes `transcript.md` (the narration with every code file shown as text, as the Video best practices ask) and `thumbnail-text.md` (the title and subtitle to enter in the Figma thumbnail generator).
 5. **Evaluates** the result and writes `eval.md`:
    - transcribes each scene's audio back to text with [faster-whisper](https://github.com/SYSTRAN/faster-whisper) and compares it word by word with the script, flagging scenes above 10% word error rate;
    - checks that highlighted lines contain the code the narration talks about (`must_contain`);
-   - checks that each scene is between 2 and 30 seconds.
+   - checks that each scene is between 2 and 30 seconds;
+   - checks the Learn WordPress lesson rules: the first scene is a title card, a learning outcome is stated in the first three scenes (with a note when it uses "In this lesson you will learn…", which the handbook asks to vary), and every text and background colour pair reaches WCAG AA contrast.
 
 Every frame carries the line "AI-generated narration (Kokoro-82M) · draft for review".
 
@@ -36,7 +37,7 @@ See a [sample evaluation report](docs/sample-eval.md).
 brew install python@3.12 ffmpeg
 python3.12 -m venv .venv
 .venv/bin/pip install -r requirements.txt
-./scripts/fetch-assets.sh   # optional: WordPress logo and Inter font for the slides
+./scripts/fetch-assets.sh   # WordPress logo, EB Garamond and Inter fonts for the slides
 ```
 
 The first run downloads the Kokoro and Whisper models (about 500 MB in total).
@@ -47,7 +48,7 @@ The first run downloads the Kokoro and Whisper models (about 500 MB in total).
 .venv/bin/python -m lvideo.build examples/13-theme-template
 ```
 
-Output goes to `examples/13-theme-template/out/`: `video.mp4`, `captions.srt`, `captions.vtt`, `thumbnail.png`, `eval.md`, and each scene's image and audio. The command exits with code 1 when a check fails.
+Output goes to `examples/13-theme-template/out/`: `video.mp4`, `captions.srt`, `captions.vtt`, `transcript.md`, `thumbnail-text.md`, `eval.md`, and each scene's image and audio. The command exits with code 1 when a check fails.
 
 Options: `--voice <kokoro voice>` (default `af_heart`), `--skip-eval`. Set `CHROME` to use another Chrome binary.
 
@@ -58,8 +59,9 @@ Options: `--voice <kokoro voice>` (default `af_heart`), `--skip-eval`. Set `CHRO
   "title": "Rendering plugin data: Theme template",
   "voice": "af_heart",
   "scenes": [
-    { "type": "intro", "kicker": "Rendering plugin data", "heading": "Theme templates",
-      "sub": "Intermediate Plugin Developer pathway", "narration": "…" },
+    { "type": "intro", "kicker": "Intermediate Plugin Developer", "heading": "Rendering plugin data", "narration": "…" },
+    { "type": "bullets", "heading": "Learning objectives", "items": ["Recognize…", "Choose…"],
+      "narration": "By the end of this lesson, you will be able to…" },
     { "type": "code", "file": "single-book.php", "highlight": ["12-18"],
       "must_contain": ["while ( have_posts() )", "endwhile"], "narration": "…" },
     { "type": "tree", "heading": "Your theme", "items": ["theme/", "  single-book.php"], "narration": "…" },
@@ -69,13 +71,24 @@ Options: `--voice <kokoro voice>` (default `af_heart`), `--skip-eval`. Set `CHRO
 }
 ```
 
+## Style
+
+The look follows what Learn WordPress lesson videos for developers use, checked on 21 December 2026:
+
+- **Title card and text slides**: blue background (`#2334AD`, sampled from the Training team's [title card template](https://docs.google.com/presentation/d/1MO3waL9tX8DSroif5SD6EtTnlMmv9k6TvqTxXxXa9Wo/edit)), white EB Garamond text, and the W logo with "Learn.WordPress.org" at the bottom, as in the published [Beginner WordPress Developer](https://learn.wordpress.org/course/beginner-wordpress-developer/) lessons. The module goes at the top of the title card, the lesson title in the middle.
+- **Code**: a light editor window at 1920×1080, as the [Video best practices](https://make.wordpress.org/training/handbook/guidelines/video-best-practices/) ask.
+- **Lesson structure**: a title card, then the learning outcome at the start, as in [Lesson structure](https://make.wordpress.org/training/handbook/lessons/lesson-structure/).
+
+The handbook names no template for slides inside lesson videos, so the slide layout copies the published lessons. If the Training team shares one, it replaces this.
+
 ## Limitations
 
 - Still images only: no screen recording of a live site yet.
 - English voices only for now; Kokoro covers a few other languages.
 - Captions are timed proportionally to text length within each scene, not word by word.
 - Mispronounced function names need a human listening pass.
-- Learn WordPress has no official template for lesson slides; the palette (WordPress Blue `#0073AA`, Dark Blue `#00669B`, Inter) follows the Training team's facilitator slides plugin. Official thumbnails are made with the [Figma Video Thumbnail Generator](https://www.figma.com/community/file/1375107797467980582).
+- No screen recording or real-time typing yet; the handbook prefers code written in real time where possible.
+- Thumbnails are not generated: the handbook asks for the [Figma thumbnail generator](https://www.figma.com/community/file/1375107797467980582).
 
 ## AI use
 
@@ -83,4 +96,4 @@ This tool, and parts of its code, were built with help from Claude (Anthropic), 
 
 ## License
 
-GPL-2.0-or-later. Sample code in `examples/` comes from the Learn WordPress lesson drafts. The WordPress logo and the Inter font are not included; `scripts/fetch-assets.sh` downloads them from WordPress.org.
+GPL-2.0-or-later. Sample code in `examples/` comes from the Learn WordPress lesson drafts. The WordPress logo and the EB Garamond and Inter fonts are not included; `scripts/fetch-assets.sh` downloads them from WordPress.org.

@@ -1,7 +1,7 @@
 """Build a lesson video from a scenes.json: slides and code, AI narration, captions, and an evaluation report.
 
 Usage: python -m lvideo.build examples/13-theme-template [--voice af_heart]
-Output goes to <example>/out/: video.mp4, captions.srt, captions.vtt, eval.md, and the scene images and audio.
+Output goes to <example>/out/: video.mp4, captions.srt, captions.vtt, transcript.md, thumbnail-text.md, eval.md, and the scene images and audio.
 """
 import argparse, html, json, os, re, shutil, subprocess, sys
 from pathlib import Path
@@ -19,35 +19,54 @@ FFMPEG = shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg"
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 
-# Learn WordPress / Training team palette: WordPress Blue #0073AA, Dark Blue #00669B,
-# white background, charcoal #1E1E1E text, light gray #F6F7F7, font Inter.
+# Learn WordPress lesson video style, taken from the Training team's title card template
+# (docs.google.com/presentation/d/1MO3waL9tX8DSroif5SD6EtTnlMmv9k6TvqTxXxXa9Wo) and the published
+# Beginner WordPress Developer lessons: title card and text slides on blue with a white serif
+# (EB Garamond), the W logo and "Learn.WordPress.org" at the bottom. Code is shown in a light
+# editor window, as the handbook's Video best practices ask.
+BLUE, WHITE, INK, MUTED, HL_BG = "#2334ad", "#ffffff", "#1e1e1e", "#50575e", "#e5f3fa"
+# Text/background pairs that must reach WCAG 2.x AA (4.5:1). Checked in the evaluation.
+CONTRAST_PAIRS = {"white text on blue slides": (WHITE, BLUE), "code text on white editor": (INK, WHITE),
+                  "file label on white": (MUTED, WHITE), "code text on highlighted line": (INK, HL_BG),
+                  "draft marker on blue": ("#c9d0f0", BLUE), "draft marker on white": ("#6c7781", WHITE)}
+
+
+def _font_face(family, filename, fmt):
+    f = ASSETS / filename
+    return f'@font-face{{font-family:"{family}";src:url("{f.as_uri()}") format("{fmt}");font-weight:100 900}}' if f.exists() else ""
+
+
 CSS = """
-%s
+%s%s
 *{box-sizing:border-box}html,body{margin:0;width:%dpx;height:%dpx;overflow:hidden}
-body{font-family:Inter,"Helvetica Neue",Arial,sans-serif;background:#fff;color:#1e1e1e}
-.slide{width:100%%;height:100%%;display:flex;flex-direction:column;justify-content:center;padding:0 160px}
-.kicker{font-size:40px;font-weight:600;color:#0073aa;margin-bottom:24px}
-h1{font-size:104px;font-weight:700;margin:0;line-height:1.08;letter-spacing:-.01em}
-h2{font-size:60px;font-weight:700;margin:0 0 56px;color:#0073aa}
-.intro .logo{width:150px;height:150px;margin-bottom:64px}
-.intro .sub{font-size:36px;color:#50575e;margin-top:36px}
-.divider{background:#00669b;color:#fff}.divider .kicker{color:#cfe6f2}
-.code{padding:30px 110px 0;height:100%%}
-.codepage .foot{bottom:14px}
-.file{font:600 30px Inter,sans-serif;color:#50575e;margin-bottom:18px}
-.editor{background:#fff;border:2px solid #dcdcde;border-radius:12px;padding:20px 0}
-pre{margin:0;font:30px/1.38 Menlo,monospace;color:#1e1e1e}
-pre .ln{display:inline-block;width:2.4em;color:#a7aaad;text-align:right;margin-right:1.2em}
+body{font-family:"EB Garamond",Garamond,Georgia,serif;background:BLUE;color:#fff}
+body.codepage{background:#f0f0f1;font-family:Inter,"Helvetica Neue",Arial,sans-serif;color:INK}
+.slide{position:relative;width:100%%;height:100%%;padding:110px 190px 190px}
+.center{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.kicker{position:absolute;top:70px;left:0;right:0;text-align:center;font-size:58px}
+h1{font-size:118px;font-weight:400;margin:0;line-height:1.12}
+h2{font-size:84px;font-weight:400;margin:0 0 60px;line-height:1.15}
+ul{margin:0;padding-left:60px;font-size:60px;line-height:1.55}li{padding-left:24px;margin-bottom:12px}
+.brand{position:absolute;left:0;right:0;bottom:70px;display:flex;justify-content:center;align-items:center;gap:26px;font-size:62px}
+.brand img{width:96px;height:96px;filter:brightness(0) invert(1)}
+.panel{background:#fff;color:INK;border-radius:18px;padding:40px 64px;display:inline-block}
+.tree{font:52px/1.6 Menlo,monospace}
+.chain{display:flex;align-items:center;flex-wrap:wrap;gap:30px}
+.box{background:#fff;color:INK;border-radius:16px;padding:26px 38px;font:42px Menlo,monospace}
+.box.first{outline:6px solid #9fb0ff}.arrow{font-size:64px}
+.window{position:absolute;inset:40px 70px 70px;background:#fff;border:1px solid #c3c4c7;border-radius:14px;overflow:hidden;box-shadow:0 6px 30px rgba(0,0,0,.12)}
+.titlebar{height:58px;background:#f3f3f3;border-bottom:1px solid #dcdcde;display:flex;align-items:flex-end;padding-left:26px;gap:12px}
+.dots{display:flex;gap:12px;align-self:center;margin-right:26px}.dots i{width:18px;height:18px;border-radius:50%%;background:#c3c4c7;display:block}
+.tab{background:#fff;border:1px solid #dcdcde;border-bottom:none;border-radius:8px 8px 0 0;padding:10px 26px;font-size:26px;color:INK}
+.editor{padding:22px 0}
+pre{margin:0;font:30px/1.4 Menlo,monospace;color:INK}
+pre .ln{display:inline-block;width:2.4em;color:#6c7781;text-align:right;margin-right:1.2em}
 pre .line{display:block;padding:0 14px;border-left:8px solid transparent}
-pre.focus .line{opacity:.35}pre.focus .line.hl{opacity:1;background:#e5f3fa;border-left-color:#0073aa}
-.tree{font:54px/1.6 Menlo,monospace;background:#f6f7f7;border-radius:16px;padding:40px 60px;align-self:flex-start}
-.chain{display:flex;align-items:center;gap:36px;font:46px Menlo,monospace}
-.box{background:#f6f7f7;border:3px solid #c3c4c7;border-radius:16px;padding:28px 40px}
-.box.first{border-color:#0073aa;background:#e5f3fa}.arrow{font-size:60px;color:#50575e}
-.foot{position:absolute;left:160px;bottom:44px;font-size:24px;color:#8c8f94}
-.divider .foot{color:#cfe6f2}
-""" % ((f'@font-face{{font-family:Inter;src:url("{(ASSETS / "Inter-latin.woff2").as_uri()}") format("woff2");font-weight:100 900}}'
-       if (ASSETS / "Inter-latin.woff2").exists() else ""), W, H)
+pre.focus .line{opacity:.4}pre.focus .line.hl{opacity:1;background:HL_BG;border-left-color:#0073aa}
+.foot{position:absolute;right:40px;top:14px;font:22px Inter,sans-serif;color:#c9d0f0}
+.codepage .foot{top:auto;bottom:22px;right:80px;color:#6c7781}
+""".replace("BLUE", BLUE).replace("INK", INK).replace("HL_BG", HL_BG) % (
+    _font_face("EB Garamond", "EBGaramond.ttf", "truetype"), _font_face("Inter", "Inter-latin.woff2", "woff2"), W, H)
 
 
 def parse_lines(spec):
@@ -70,35 +89,84 @@ def code_html(path, hl):
     return style, f'<pre class="{"focus" if hl else ""}">{"".join(out)}</pre>'
 
 
+def brand():
+    logo_file = ASSETS / "WordPress-logotype-wmark.png"
+    logo = f'<img src="{logo_file.as_uri()}" alt="">' if logo_file.exists() else ""
+    return f'<div class="brand">{logo}<span>Learn.WordPress.org</span></div>'
+
+
 def scene_html(scene, base, footer):
-    extra_css, inner = "", ""
-    t = scene["type"]
-    body_cls = ""
-    if t == "intro":
-        logo_file = ASSETS / "WordPress-logotype-wmark.png"
-        logo = f'<img class="logo" src="{logo_file.as_uri()}" alt="">' if logo_file.exists() else ""
-        sub = f'<div class="sub">{html.escape(scene["sub"])}</div>' if scene.get("sub") else ""
-        inner = f'<div class="slide intro">{logo}<div class="kicker">{html.escape(scene.get("kicker",""))}</div><h1>{html.escape(scene["heading"])}</h1>{sub}</div>'
-    elif t in ("title", "divider"):
-        body_cls = "divider"
-        inner = f'<div class="slide"><div class="kicker">{html.escape(scene.get("kicker",""))}</div><h1>{html.escape(scene["heading"])}</h1></div>'
+    extra_css, inner, body_cls = "", "", ""
+    t, esc = scene["type"], html.escape
+    kicker = f'<div class="kicker">{esc(scene["kicker"])}</div>' if scene.get("kicker") else ""
+    if t in ("intro", "title", "divider"):
+        # Title card (intro) and section cards share the Training team's title card layout.
+        inner = f'<div class="slide center">{kicker}<h1>{esc(scene["heading"])}</h1>{brand()}</div>'
+    elif t == "bullets":
+        items = "".join(f"<li>{esc(i)}</li>" for i in scene["items"])
+        inner = f'<div class="slide"><h2>{esc(scene["heading"])}</h2><ul>{items}</ul>{brand()}</div>'
     elif t == "code":
         body_cls = "codepage"
         extra_css, pre = code_html(base / scene["file"], parse_lines(scene.get("highlight")))
-        inner = f'<div class="code"><div class="file">{html.escape(scene["file"])}</div><div class="editor">{pre}</div></div>'
+        inner = (f'<div class="window"><div class="titlebar"><span class="dots"><i></i><i></i><i></i></span>'
+                 f'<span class="tab">{esc(scene.get("label", scene["file"]))}</span></div><div class="editor">{pre}</div></div>')
     elif t == "tree":
-        items = "".join(f"<div>{html.escape(i).replace(' ', '&nbsp;')}</div>" for i in scene["items"])
-        inner = f'<div class="slide"><h2>{html.escape(scene["heading"])}</h2><div class="tree">{items}</div></div>'
+        items = "".join(f"<div>{esc(i).replace(' ', '&nbsp;')}</div>" for i in scene["items"])
+        inner = f'<div class="slide"><h2>{esc(scene["heading"])}</h2><div class="panel tree">{items}</div>{brand()}</div>'
     elif t == "chain":
         parts = []
         for i, item in enumerate(scene["items"]):
             if i:
                 parts.append('<span class="arrow">→</span>')
-            parts.append(f'<span class="box{" first" if i == 0 else ""}">{html.escape(item)}</span>')
-        inner = f'<div class="slide"><h2>{html.escape(scene["heading"])}</h2><div class="chain">{"".join(parts)}</div></div>'
+            parts.append(f'<span class="box{" first" if i == 0 else ""}">{esc(item)}</span>')
+        inner = f'<div class="slide"><h2>{esc(scene["heading"])}</h2><div class="chain">{"".join(parts)}</div>{brand()}</div>'
     else:
         raise ValueError(f"unknown scene type {t}")
-    return f'<!DOCTYPE html><html><head><meta charset="utf-8"><style>{CSS}{extra_css}</style></head><body class="{body_cls}">{inner}<div class="foot">{html.escape(footer)}</div></body></html>'
+    return f'<!DOCTYPE html><html><head><meta charset="utf-8"><style>{CSS}{extra_css}</style></head><body class="{body_cls}">{inner}<div class="foot">{esc(footer)}</div></body></html>'
+
+
+def contrast(fg, bg):
+    """WCAG 2.x contrast ratio between two #rrggbb colours."""
+    def lum(c):
+        ch = [int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        ch = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in ch]
+        return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2]
+    a, b = sorted((lum(fg), lum(bg)), reverse=True)
+    return (a + 0.05) / (b + 0.05)
+
+
+OUTCOME = re.compile(r"\b(you('ll| will) (learn|be able|know|see|explore|discover)|by the end of this lesson|in this lesson)\b", re.I)
+
+
+def style_checks(spec):
+    """Checks from the Training team handbook (Lesson structure, Video best practices, Creating a lesson)."""
+    scenes, problems, notes = spec["scenes"], [], []
+    if scenes[0]["type"] != "intro":
+        problems.append("Scene 1 is not a title card (type intro); every lesson starts with one")
+    first = " ".join(s["narration"] for s in scenes[:3])
+    if not OUTCOME.search(first):
+        problems.append("No learning outcome in the first three scenes (e.g. \"By the end of this lesson, you'll be able to…\")")
+    if re.search(r"in this lesson,? you('ll| will) learn", first, re.I):
+        notes.append("The outcome uses \"In this lesson you will learn…\"; the handbook asks to vary this phrase across lessons")
+    for name, (fg, bg) in CONTRAST_PAIRS.items():
+        r = contrast(fg, bg)
+        if r < 4.5:
+            problems.append(f"Contrast {name} is {r:.1f}:1, below WCAG AA 4.5:1")
+    return problems, notes
+
+
+def transcript(spec, base):
+    """Narration as text, with each code file shown in full the first time it appears (Video best practices: include code as text)."""
+    out, shown = [f"# {spec['title']}", "", "Transcript of the lesson video. Code shown in the video is included as text.", ""], set()
+    for s in spec["scenes"]:
+        if s["type"] in ("intro", "divider", "title"):
+            out += [f"## {s['heading']}", ""]
+        out += [s["narration"], ""]
+        if s["type"] == "code" and s["file"] not in shown:
+            shown.add(s["file"])
+            lang = {"php": "php", "json": "json", "html": "html", "js": "js", "css": "css"}.get(s["file"].rsplit(".", 1)[-1], "")
+            out += [f"`{s.get('label', s['file'])}`", "", f"```{lang}", (base / s["file"]).read_text().rstrip("\n"), "```", ""]
+    return "\n".join(out)
 
 
 def render_png(html_path, png_path):
@@ -190,8 +258,15 @@ def main():
             problems.append(f"Scene {i}: {dur:.1f} s is outside 2–30 s")
         print(f"scene {i}: {dur:.1f} s", flush=True)
 
-    # draft thumbnail 1280x720 from the intro scene (official ones are made in the Figma Video Thumbnail Generator)
-    subprocess.run([FFMPEG, "-nostdin", "-y", "-loglevel", "error", "-i", str(out / "scene01.png"), "-vf", "scale=1280:720", str(out / "thumbnail.png")], check=True)
+    # The thumbnail is not made here: the handbook asks for the Figma thumbnail generator. This file holds the text for it.
+    intro = spec["scenes"][0]
+    (out / "thumbnail-text.md").write_text(
+        "# Text for the Figma thumbnail generator\n\n"
+        "Make the thumbnail with the Figma thumbnail generator: https://www.figma.com/community/file/1375107797467980582\n"
+        "Guide: https://make.wordpress.org/design/handbook/resources/figma-thumbnail-generator/\n\n"
+        f"- Title (sentence case): {intro['heading']}\n- Subtitle: {intro.get('kicker', '')}\n"
+        "- No face or instructor name; vary the template and colour from the previous lesson.\n")
+    (out / "transcript.md").write_text(transcript(spec, base))
     (out / "captions.srt").write_text("\n".join(srt)); (out / "captions.vtt").write_text("\n".join(vtt))
     wav = np.concatenate([sf.read(out / f"scene{i:02}.wav", dtype="float32")[0] for i, _ in clips])
     sf.write(out / "narration.wav", wav, SR)
@@ -218,7 +293,12 @@ def main():
             if wer > 0.10:
                 problems.append(f"Scene {i}: word error rate {wer:.0%}, listen to it")
         report.append("")
-    report += ["## Checks", ""] + ([f"- ❌ {p}" for p in problems] or ["- ✅ Highlighted lines match, scene lengths are within 2–30 s, pronunciation within 10% word error rate"])
+    style_problems, style_notes = style_checks(spec)
+    problems += style_problems
+    report += ["## Learn WordPress style", "", "| Text / background | Contrast (AA needs 4.5:1) |", "|---|---|"]
+    report += [f"| {n} | {contrast(fg, bg):.1f}:1 |" for n, (fg, bg) in CONTRAST_PAIRS.items()]
+    report += [""] + [f"- ℹ️ {n}" for n in style_notes] + ([""] if style_notes else [])
+    report += ["## Checks", ""] + ([f"- ❌ {p}" for p in problems] or ["- ✅ Title card first, learning outcome at the start, contrast AA, highlighted lines match, scene lengths 2–30 s, pronunciation within 10% word error rate"])
     report += ["", "A human still has to watch and listen before this is used anywhere."]
     (out / "eval.md").write_text("\n".join(report) + "\n")
     print("\n".join(report))
