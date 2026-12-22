@@ -5,3 +5,4 @@ examples/*/out/
 assets/*.png
 assets/*.woff2
 assets/*.ttf
+.venv-omni/

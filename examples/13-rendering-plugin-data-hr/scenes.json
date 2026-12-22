@@ -1,0 +1,307 @@
+{
+  "title": "Prikaz podataka iz dodatka",
+  "language": "hr",
+  "voice": "F1",
+  "source": "Croatian trial of lessons/13-rendering-plugin-data.md",
+  "scenes": [
+    {
+      "type": "intro",
+      "kicker": "Razvoj dodataka – srednja razina",
+      "heading": "Prikaz podataka iz dodatka",
+      "narration": "Kada razvijate vlastite dodatke, ponekad trebate prikazati podatke na prednjem dijelu WordPress web-stranice. WordPress vam za to nudi nekoliko načina."
+    },
+    {
+      "type": "bullets",
+      "heading": "Ciljevi učenja",
+      "items": [
+        "Prepoznati šest načina na koje dodatak prikazuje podatke",
+        "Odabrati pristup prema tome tko odlučuje gdje se podaci prikazuju",
+        "Izraditi kratki kôd i oznaku predloška koji sigurno ispisuju podatke",
+        "Objasniti koje provjere treba filtar the_content"
+      ],
+      "narration": "Na kraju ove lekcije moći ćete prepoznati šest načina na koje dodatak prikazuje svoje podatke, odabrati pristup prema tome tko treba odlučiti gdje se oni prikazuju, izraditi kratki kôd i oznaku predloška koji sigurno ispisuju podatke o knjigama, te objasniti zašto filtar sadržaja treba nekoliko dodatnih provjera."
+    },
+    {
+      "type": "chain",
+      "heading": "Tko odlučuje gdje se podaci prikazuju?",
+      "items": [
+        "Vlasnik stranice",
+        "Razvijatelj teme",
+        "Vaš dodatak"
+      ],
+      "narration": "Pravi pristup ne ovisi toliko o kodu, koliko o jednostavnom pitanju: tko treba odlučiti gdje se ti podaci prikazuju? Vlasnik stranice, razvijatelj teme ili sam vaš dodatak?"
+    },
+    {
+      "type": "divider",
+      "kicker": "Pristup 1",
+      "heading": "Predlošci teme",
+      "narration": "Najčešći način prikaza podataka u WordPressu su posebne datoteke predložaka teme."
+    },
+    {
+      "type": "code",
+      "file": "single-book.php",
+      "narration": "U primjeru dodatka za knjižaru registrirali ste vlastitu vrstu objave za knjige. Ovo je predložak single-book.php kojim bi tema mogla prikazati jednu knjigu.",
+      "say": "U primjeru dodatka za knjižaru registrirali ste vlastitu vrstu objave za knjige. Ovo je predložak singl buk točka pe ha pe, kojim bi tema mogla prikazati jednu knjigu."
+    },
+    {
+      "type": "code",
+      "file": "single-book.php",
+      "highlight": [
+        "12-18"
+      ],
+      "must_contain": [
+        "while ( have_posts() )",
+        "endwhile"
+      ],
+      "narration": "Ovaj primjer je namjerno samo standardna WordPress petlja. U njemu još nema ničeg posebnog za knjižaru. Zadatak vašeg dodatka je registrirati vrstu objave za knjige i njihove podatke. Tema odlučuje hoće li i kako za njih izraditi poseban predložak."
+    },
+    {
+      "type": "tree",
+      "heading": "Vaša tema",
+      "items": [
+        "theme/",
+        "  archive-book.php",
+        "  single-book.php"
+      ],
+      "narration": "Uz njega možete dodati i archive-book.php za prikaz arhive knjiga. Hijerarhija predložaka automatski prepoznaje oba čim vaš dodatak registrira vrstu objave za knjige.",
+      "say": "Uz njega možete dodati i arhajv buk točka pe ha pe, za prikaz arhive knjiga. Hijerarhija predložaka automatski prepoznaje oba, čim vaš dodatak registrira vrstu objave za knjige."
+    },
+    {
+      "type": "chain",
+      "heading": "Zamjenski predlošci",
+      "items": [
+        "single-book.php",
+        "single.php",
+        "index.php"
+      ],
+      "narration": "Ako single-book.php ne postoji, WordPress koristi općeniti predložak teme single.php. Zato ovaj pristup prepušta odluku onome tko izrađuje temu.",
+      "say": "Ako singl buk točka pe ha pe ne postoji, WordPress koristi općeniti predložak teme, singl točka pe ha pe. Zato ovaj pristup prepušta odluku onome tko izrađuje temu."
+    },
+    {
+      "type": "divider",
+      "kicker": "Pristup 2",
+      "heading": "Predlošci u uređivaču stranice",
+      "narration": "Vlastiti predložak možete izraditi i u uređivaču web-stranice."
+    },
+    {
+      "type": "code",
+      "file": "single-book.html",
+      "narration": "On se sprema kao oznake blokova: spoj HTML-a i HTML komentara koji opisuju koje blokove treba koristiti, a ne kao PHP koji biste ručno pisali za predložak klasične teme.",
+      "say": "On se sprema kao oznake blokova: spoj ha te em ela i ha te em el komentara koji opisuju koje blokove treba koristiti, a ne kao pe ha pe koji biste ručno pisali za predložak klasične teme."
+    },
+    {
+      "type": "code",
+      "file": "single-book.html",
+      "highlight": [
+        "5-7"
+      ],
+      "must_contain": [
+        "wp:post-title",
+        "wp:post-content"
+      ],
+      "narration": "Ove oznake vjerojatno nikada nećete pisati ručno. Njih stvara uređivač stranice dok na mjesto povlačite blokove poput naslova i sadržaja objave."
+    },
+    {
+      "type": "tree",
+      "heading": "Vaša tema temeljena na blokovima",
+      "items": [
+        "theme/",
+        "  templates/",
+        "    single-book.html"
+      ],
+      "narration": "Kada registrirate vlastitu vrstu objave, uređivač stranice ponudit će izradu predložaka za arhivu i za pojedinačnu stavku. Tema može imati i iste te oznake unaprijed pripremljene, kao HTML datoteku u mapi templates.",
+      "say": "Kada registrirate vlastitu vrstu objave, uređivač stranice ponudit će izradu predložaka za arhivu i za pojedinačnu stavku. Tema može imati i iste te oznake unaprijed pripremljene, kao ha te em el datoteku u mapi templejts."
+    },
+    {
+      "type": "divider",
+      "kicker": "Pristup 3",
+      "heading": "Vlastiti blokovi",
+      "narration": "Drugi način prikaza podataka iz dodatka je dinamički blok: blok koji na poslužitelju pokreće PHP svaki put kada se prikaže.",
+      "say": "Drugi način prikaza podataka iz dodatka je dinamički blok: blok koji na poslužitelju pokreće pe ha pe, svaki put kada se prikaže."
+    },
+    {
+      "type": "code",
+      "file": "block.json",
+      "highlight": [
+        "10"
+      ],
+      "must_contain": [
+        "\"render\": \"file:./render.php\""
+      ],
+      "narration": "Ovo je blok koji prikazuje cijenu knjige. Polje render u block.json pokazuje na PHP datoteku, i upravo to ga čini dinamičkim blokom.",
+      "say": "Ovo je blok koji prikazuje cijenu knjige. Polje render, u blok točka džejson, pokazuje na pe ha pe datoteku, i upravo to ga čini dinamičkim blokom."
+    },
+    {
+      "type": "code",
+      "file": "block.json",
+      "highlight": [
+        "9"
+      ],
+      "must_contain": [
+        "usesContext"
+      ],
+      "narration": "usesContext s postId daje bloku ID objave unutar koje se prikazuje, a da tu vrijednost ne morate ručno prosljeđivati.",
+      "say": "Juzis kontekst, s post aj di, daje bloku aj di objave unutar koje se prikazuje, a da tu vrijednost ne morate ručno prosljeđivati."
+    },
+    {
+      "type": "code",
+      "file": "render.php",
+      "highlight": [
+        "17"
+      ],
+      "must_contain": [
+        "get_block_wrapper_attributes()"
+      ],
+      "narration": "get_block_wrapper_attributes ispisuje atribute class i style koje WordPress očekuje na bloku. Ako ga preskočite, vaš blok će bez upozorenja zanemariti postavke koje vlasnik stranice odabere u uređivaču.",
+      "say": "Get blok rapr atribjuts ispisuje atribute klas i stajl, koje WordPress očekuje na bloku. Ako ga preskočite, vaš blok će bez upozorenja zanemariti postavke koje vlasnik stranice odabere u uređivaču."
+    },
+    {
+      "type": "code",
+      "file": "render.php",
+      "highlight": [
+        "13-15"
+      ],
+      "must_contain": [
+        "return '';"
+      ],
+      "narration": "Vraćanje praznog niza kada cijena ne postoji sprječava prikaz praznog omotača za knjige koje je nemaju."
+    },
+    {
+      "type": "divider",
+      "kicker": "Pristup 4",
+      "heading": "Kratki kodovi",
+      "narration": "Prije uređivača blokova dodaci su često koristili, a i danas koriste, jednostavniju zamjenu: kratke kodove."
+    },
+    {
+      "type": "code",
+      "file": "book-list-1.php",
+      "label": "book-list shortcode (part 1)",
+      "highlight": [
+        "1"
+      ],
+      "must_contain": [
+        "add_shortcode( 'book_list'"
+      ],
+      "narration": "Kratki kôd je mali dio teksta u uglatim zagradama koji vlasnik stranice umetne u objavu ili stranicu. Vlasnik stranice mogao bi dodati book_list s atributom author, a ovaj kratki kôd prikazao bi filtrirani popis knjiga.",
+      "say": "Kratki kod je mali dio teksta u uglatim zagradama, koji vlasnik stranice umetne u objavu ili stranicu. Vlasnik stranice mogao bi dodati buk list, s atributom otor, a ovaj kratki kod prikazao bi filtrirani popis knjiga."
+    },
+    {
+      "type": "code",
+      "file": "book-list-1.php",
+      "label": "book-list shortcode (part 1)",
+      "highlight": [
+        "4-6"
+      ],
+      "must_contain": [
+        "shortcode_atts("
+      ],
+      "narration": "shortcode_atts spaja atribute koje korisnik zada s vašim zadanim vrijednostima, pa polje atributa uvijek ima predvidljive ključeve.",
+      "say": "Šortkod ats spaja atribute koje korisnik zada s vašim zadanim vrijednostima, pa polje atributa uvijek ima predvidljive ključeve."
+    },
+    {
+      "type": "code",
+      "file": "book-list-1.php",
+      "label": "book-list shortcode (part 1)",
+      "highlight": [
+        "13-20"
+      ],
+      "must_contain": [
+        "'meta_query'",
+        "sanitize_text_field("
+      ],
+      "narration": "Filtar po autoru koristi meta_query, danas preporučeni način, a ulazni atribut author se čisti, jer je atribut kratkog koda sadržaj koji unosi korisnik.",
+      "say": "Filtar po autoru koristi meta kveri, danas preporučeni način, a ulazni atribut otor se čisti, jer je atribut kratkog koda sadržaj koji unosi korisnik."
+    },
+    {
+      "type": "code",
+      "file": "book-list-2.php",
+      "label": "book-list shortcode (part 2)",
+      "highlight": [
+        "7",
+        "15"
+      ],
+      "must_contain": [
+        "ob_start();",
+        "return ob_get_clean();"
+      ],
+      "narration": "Funkcija vraća svoj izlaz umjesto da ga ispiše, kako bi ga WordPress mogao umetnuti na pravo mjesto u sadržaju. Međuspremnik izlaza olakšava pisanje tog HTML-a kao čitljivog bloka oznaka.",
+      "say": "Funkcija vraća svoj izlaz umjesto da ga ispiše, kako bi ga WordPress mogao umetnuti na pravo mjesto u sadržaju. Međuspremnik izlaza olakšava pisanje tog ha te em ela kao čitljivog bloka oznaka."
+    },
+    {
+      "type": "divider",
+      "kicker": "Pristup 5",
+      "heading": "Oznake predložaka",
+      "narration": "Ponekad je osoba kojoj prepuštate odluku razvijatelj teme, a njemu treba gradivni element koji može umetnuti u vlastite predloške."
+    },
+    {
+      "type": "code",
+      "file": "template-tags.php",
+      "narration": "Oznaka predloška je obična PHP funkcija iz vašeg dodatka, koju tema može pozvati u svojim predlošcima, jednako kao i oznake predložaka iz jezgre, poput the_title.",
+      "say": "Oznaka predloška je obična pe ha pe funkcija iz vašeg dodatka, koju tema može pozvati u svojim predlošcima, jednako kao i oznake predložaka iz jezgre, poput d tajtl."
+    },
+    {
+      "type": "code",
+      "file": "template-tags.php",
+      "highlight": [
+        "1-3",
+        "5-9"
+      ],
+      "must_contain": [
+        "function bookstore_the_price()",
+        "function bookstore_get_the_price()"
+      ],
+      "narration": "Obratite pažnju na par: bookstore_the_price ispisuje vrijednost, prema pravilu imenovanja iz jezgre, a bookstore_get_the_price je vraća, pa je tema može koristiti u vlastitoj logici.",
+      "say": "Obratite pažnju na par: bukstor d prajs ispisuje vrijednost, prema pravilu imenovanja iz jezgre, a bukstor get d prajs je vraća, pa je tema može koristiti u vlastitoj logici."
+    },
+    {
+      "type": "divider",
+      "kicker": "Pristup 6",
+      "heading": "Kuka na sadržaj objave",
+      "narration": "Svi dosadašnji pristupi trebali su da netko drugi nešto učini. Ponekad vaš dodatak mora sam osigurati da se njegovi podaci prikažu."
+    },
+    {
+      "type": "code",
+      "file": "content-filter.php",
+      "highlight": [
+        "1"
+      ],
+      "must_contain": [
+        "add_filter( 'the_content'"
+      ],
+      "narration": "To radi preko filtra the_content, koji se pokreće svaki put kada se prikazuje sadržaj objave ili stranice, pa vaša funkcija tom sadržaju može nešto dodati.",
+      "say": "To radi preko filtra d kontent, koji se pokreće svaki put kada se prikazuje sadržaj objave ili stranice, pa vaša funkcija tom sadržaju može nešto dodati."
+    },
+    {
+      "type": "code",
+      "file": "content-filter.php",
+      "highlight": [
+        "3-5"
+      ],
+      "must_contain": [
+        "is_singular( 'book' )",
+        "in_the_loop()",
+        "is_main_query()"
+      ],
+      "narration": "Ove provjere su važne. Budući da se the_content pokreće svugdje gdje se prikazuje sadržaj objave, one osiguravaju da se cijena doda samo jednom, na stranici pojedine knjige.",
+      "say": "Ove provjere su važne. Budući da se d kontent pokreće svugdje gdje se prikazuje sadržaj objave, one osiguravaju da se cijena doda samo jednom, na stranici pojedine knjige."
+    },
+    {
+      "type": "tree",
+      "heading": "Tko odlučuje?",
+      "items": [
+        "Vlasnik stranice:  predlošci, blokovi, kratki kodovi",
+        "Razvijatelj teme:  oznake predložaka",
+        "Vaš dodatak:       filtar the_content"
+      ],
+      "narration": "Dakle, razvrstajte ove pristupe prema tome tko ima kontrolu. Vlasnik stranice odlučuje putem predložaka, blokova i kratkih kodova. Razvijatelj teme odlučuje putem oznaka predložaka. Vaš dodatak odlučuje kada se spoji na filtar the_content.",
+      "say": "Dakle, razvrstajte ove pristupe prema tome tko ima kontrolu. Vlasnik stranice odlučuje putem predložaka, blokova i kratkih kodova. Razvijatelj teme odlučuje putem oznaka predložaka. Vaš dodatak odlučuje kada se spoji na filtar d kontent."
+    },
+    {
+      "type": "divider",
+      "kicker": "Sljedeće",
+      "heading": "WordPress REST API",
+      "narration": "Ako se podaci vašeg dodatka trebaju osvježavati u pregledniku bez ponovnog učitavanja cijele stranice, nijedan od ovih pristupa nije pravi alat. To je posao za WordPress REST API, o kojem ćete učiti u sljedećem modulu.",
+      "say": "Ako se podaci vašeg dodatka trebaju osvježavati u pregledniku bez ponovnog učitavanja cijele stranice, nijedan od ovih pristupa nije pravi alat. To je posao za WordPress rest a pe i, o kojem ćete učiti u sljedećem modulu."
+    }
+  ]
+}

@@ -135,7 +135,14 @@ def contrast(fg, bg):
     return (a + 0.05) / (b + 0.05)
 
 
-OUTCOME = re.compile(r"\b(you('ll| will) (learn|be able|know|see|explore|discover)|by the end of this lesson|in this lesson)\b", re.I)
+OUTCOME = re.compile(r"\b(you('ll| will) (learn|be able|know|see|explore|discover)|by the end of this lesson|in this lesson"
+                     r"|na kraju ove lekcije|u ovoj lekciji|moći ćete|naučit ćete)\b", re.I)
+
+# Languages: English (with the sourced glossary) and Chinese use Kokoro-82M; the others use Supertonic 3 (on-device).
+KOKORO_LANGS = {"en": ("a", "af_heart"), "zh": ("z", "zf_xiaoxiao")}
+FOOTER = {"en": "AI-generated narration ({engine}) · draft for review",
+          "hr": "Naraciju je izradila umjetna inteligencija ({engine}) · nacrt za pregled"}
+SUBTITLE_LANG = {"en": "eng", "hr": "hrv", "zh": "zho"}
 
 
 def style_checks(spec):
@@ -181,7 +188,8 @@ def tts(pipeline, text, voice):
 def load_glossary(spec):
     """The repo's pronunciation.json, with the lesson's own "pronunciation" entries on top. Returns {term: entry}."""
     path = Path(__file__).resolve().parent.parent / "pronunciation.json"
-    terms = json.loads(path.read_text()).get("terms", {}) if path.exists() else {}
+    english = spec.get("language", "en") == "en" and path.exists()
+    terms = json.loads(path.read_text()).get("terms", {}) if english else {}
     terms.update(spec.get("pronunciation", {}))
     return terms
 
@@ -263,7 +271,8 @@ def ts(sec, sep=","):
 
 def norm_words(text):
     text = re.sub(r"(\w)\.(\w)", r"\1 dot \2", text.lower()).replace("-", " ").replace("'", "")
-    words = " ".join(re.findall(r"[a-z0-9]+", text))
+    text = re.sub(r"([\u3040-\u30ff\u3400-\u9fff])", r" \1 ", text)  # Chinese and Japanese: compare character by character
+    words = " ".join(re.findall(r"[^\W_]+", text))
     words = re.sub(r"\bp h p\b", "php", words)
     return words.split()
 
@@ -286,20 +295,35 @@ def main():
     args = ap.parse_args()
     base = Path(args.example).resolve()
     spec = json.loads((base / "scenes.json").read_text())
-    voice = args.voice or spec.get("voice", "af_heart")
+    lang = spec.get("language", "en")
     out = base / "out"; out.mkdir(exist_ok=True)
-
-    from kokoro import KPipeline
-    pipeline = KPipeline(lang_code="a", repo_id="hexgrad/Kokoro-82M")
     glossary = load_glossary(spec)
 
-    footer = "AI-generated narration (Kokoro-82M) · draft for review"
+    if lang in KOKORO_LANGS:
+        from kokoro import KPipeline
+        code, default_voice = KOKORO_LANGS[lang]
+        engine, voice = "Kokoro-82M", args.voice or spec.get("voice", default_voice)
+        kokoro = KPipeline(lang_code=code, repo_id="hexgrad/Kokoro-82M")
+        pipeline = kokoro if lang == "en" else None  # the IPA glossary check is English only
+        speak = lambda text: tts(kokoro, apply_glossary(text, glossary, pipeline), voice)
+    else:
+        from supertonic import TTS
+        engine, voice, pipeline = "Supertonic 3", args.voice or spec.get("voice", "F1"), None
+        st = TTS(auto_download=True)
+        style = st.get_voice_style(voice_name=voice)
+
+        def speak(text):
+            wav, _ = st.synthesize(apply_glossary(text, glossary), voice_style=style, lang=lang)
+            a = np.asarray(wav, dtype="float32").reshape(-1)
+            return np.interp(np.arange(0, len(a), st.sample_rate / SR), np.arange(len(a)), a).astype("float32")
+
+    footer = FOOTER.get(lang, FOOTER["en"]).format(engine=engine)
     clips, srt, vtt, t0, problems = [], [], ["WEBVTT", ""], 0.0, []
     for i, scene in enumerate(spec["scenes"], 1):
         h = out / f"scene{i:02}.html"; h.write_text(scene_html(scene, base, footer))
         render_png(h, out / f"scene{i:02}.png")
         spoken = scene.get("say", scene["narration"])
-        audio = tts(pipeline, apply_glossary(spoken, glossary, pipeline), voice)
+        audio = speak(spoken)
         audio = np.concatenate([audio, np.zeros(int(PAD * SR), dtype="float32")])
         sf.write(out / f"scene{i:02}.wav", audio, SR)
         dur = len(audio) / SR
@@ -342,30 +366,36 @@ def main():
     subprocess.run([FFMPEG, "-nostdin", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(concat),
                     "-i", str(out / "narration.wav"), "-i", str(out / "captions.srt"),
                     "-map", "0:v", "-map", "1:a", "-map", "2:s", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", str(FPS),
-                    "-tune", "stillimage", "-c:a", "aac", "-b:a", "160k", "-c:s", "mov_text", "-metadata:s:s:0", "language=eng",
+                    "-tune", "stillimage", "-c:a", "aac", "-b:a", "160k", "-c:s", "mov_text", "-metadata:s:s:0", f"language={SUBTITLE_LANG.get(lang, lang)}",
                     "-t", f"{t0:.3f}", str(out / "video.mp4")], check=True)
 
-    report = [f"# Evaluation: {spec['title']}", "", f"Voice: Kokoro-82M `{voice}` · length {t0:.1f} s · {len(clips)} scenes", ""]
+    report = [f"# Evaluation: {spec['title']}", "", f"Language: `{lang}` · voice: {engine} `{voice}` · length {t0:.1f} s · {len(clips)} scenes", ""]
     if not args.skip_eval:
         from faster_whisper import WhisperModel
-        model = WhisperModel("small.en", device="cpu", compute_type="int8")
+        model = WhisperModel("small.en" if lang == "en" else "small", device="cpu", compute_type="int8")
         report += ["## Pronunciation check (speech recognised back to text)", "", "| Scene | Word error rate | Differences |", "|---|---|---|"]
         for i, _ in clips:
             a, _sr = sf.read(out / f"scene{i:02}.wav", dtype="float32")
             x = np.interp(np.arange(0, len(a), SR / 16000), np.arange(len(a)), a).astype("float32")
-            heard = " ".join(s.text.strip() for s in model.transcribe(x, language="en")[0])
+            heard = " ".join(s.text.strip() for s in model.transcribe(x, language=lang)[0])
             scene = spec["scenes"][i - 1]
             spoken = scene.get("say", scene["narration"])
             # the recogniser may write either the term or its respelling ("JSON" or "Jason"), so take the closer one
-            wer, diffs = min(word_diff(spoken, heard), word_diff(apply_glossary(spoken, glossary), heard), key=lambda r: r[0])
+            # also compare with the written narration: the recogniser may write "php" for a phonetic "pe ha pe"
+            wer, diffs = min(word_diff(spoken, heard), word_diff(apply_glossary(spoken, glossary), heard),
+                             word_diff(scene["narration"], heard), key=lambda r: r[0])
             report.append(f"| {i} | {wer:.0%} | {'; '.join(diffs) or 'none'} |")
             if wer > 0.10:
                 problems.append(f"Scene {i}: word error rate {wer:.0%}, listen to it")
         report.append("")
-    g_rows, g_problems = glossary_checks(glossary, pipeline)
-    problems += g_problems
-    report += ["## Pronunciation glossary (checked against its sources)", "",
-               "| Term | Source IPA | Voice says | Match | Source |", "|---|---|---|---|---|"] + g_rows + [""]
+    if pipeline is not None:
+        g_rows, g_problems = glossary_checks(glossary, pipeline)
+        problems += g_problems
+        report += ["## Pronunciation glossary (checked against its sources)", "",
+                   "| Term | Source IPA | Voice says | Match | Source |", "|---|---|---|---|---|"] + g_rows + [""]
+    else:
+        report += ["## Pronunciation glossary", "", f"The phoneme check against dictionary IPA is only available for English so far; "
+                   f"for `{lang}`, listen to the terms below and rely on the speech recognition check.", ""]
     missing = unchecked_terms(spec, glossary)
     if missing:
         report += ["Technical terms in the narration with no glossary entry (listen to these, or add a sourced entry): "

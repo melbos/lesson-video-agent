@@ -1,0 +1,11 @@
+{
+    "$schema": "https://schemas.wp.org/trunk/block.json",
+    "apiVersion": 3,
+    "name": "bookstore/book-price",
+    "title": "Book Price",
+    "category": "widgets",
+    "icon": "money-alt",
+    "description": "Displays the price of the current book.",
+    "usesContext": [ "postId" ],
+    "render": "file:./render.php"
+}

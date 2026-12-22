@@ -52,7 +52,7 @@ python3.12 -m venv .venv
 ./scripts/fetch-assets.sh   # WordPress logo, EB Garamond and Inter fonts for the slides
 ```
 
-The first run downloads the Kokoro and Whisper models (about 500 MB in total).
+The first run downloads the Kokoro and Whisper models (about 500 MB in total). The first lesson in another language also downloads Supertonic 3 and the multilingual Whisper model.
 
 ## Usage
 
@@ -83,6 +83,18 @@ Options: `--voice <kokoro voice>` (default `af_heart`), `--skip-eval`. Set `CHRO
 }
 ```
 
+## Languages
+
+Set `"language"` in `scenes.json` (default `"en"`):
+
+- **English** uses [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0) and the pronunciation glossary.
+- **Chinese** (`"zh"`) also uses Kokoro-82M, with voices such as `zf_xiaoxiao`. English words inside Chinese text, such as "WordPress", are not pronounced well, so check them by ear.
+- **30 other languages** use [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) (OpenRAIL), which also runs on your computer: Arabic, Bulgarian, Croatian, Czech, Danish, Dutch, Estonian, Finnish, French, German, Greek, Hindi, Hungarian, Indonesian, Italian, Japanese, Korean, Latvian, Lithuanian, Polish, Portuguese, Romanian, Russian, Slovak, Slovenian, Spanish, Swedish, Turkish, Ukrainian and Vietnamese, with voices `F1`–`F5` and `M1`–`M5`.
+
+The check uses the multilingual Whisper model in the lesson's language, comparing Chinese and Japanese character by character. For English code names, give the voice a phonetic `say` text in the lesson's language (for example "singl buk točka pe ha pe" for `single-book.php` in Croatian); captions keep the real name. [`examples/13-rendering-plugin-data-hr`](examples/13-rendering-plugin-data-hr) is a Croatian trial of the full lesson, not yet reviewed by a native speaker.
+
+That makes 32 languages. WordPress is translated into 139; these two voices cover about a quarter of them. Models that cover more languages (such as OmniVoice or Meta's MMS) are licensed for non-commercial use only, so they are not included.
+
 ## Style
 
 The look follows what Learn WordPress lesson videos for developers use, checked on 21 December 2026:
@@ -96,7 +108,7 @@ The handbook names no template for slides inside lesson videos, so the slide lay
 ## Limitations
 
 - Still images only: no screen recording of a live site yet.
-- English voices only for now; Kokoro covers a few other languages.
+- Languages other than English have no dictionary-based pronunciation check yet, only the speech recognition check, and need a native speaker's listening pass.
 - Captions are timed proportionally to text length within each scene, not word by word.
 - Mispronounced function names need a human listening pass.
 - No screen recording or real-time typing yet; the handbook prefers code written in real time where possible.
