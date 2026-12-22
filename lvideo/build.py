@@ -178,6 +178,70 @@ def tts(pipeline, text, voice):
     return np.concatenate([a for _, _, a in pipeline(text, voice=voice)]).astype("float32")
 
 
+def load_glossary(spec):
+    """The repo's pronunciation.json, with the lesson's own "pronunciation" entries on top. Returns {term: entry}."""
+    path = Path(__file__).resolve().parent.parent / "pronunciation.json"
+    terms = json.loads(path.read_text()).get("terms", {}) if path.exists() else {}
+    terms.update(spec.get("pronunciation", {}))
+    return terms
+
+
+# Kokoro (misaki) writes some sounds with its own letters; map them to IPA so they can be compared with a dictionary.
+MISAKI_TO_IPA = [("ʤ", "dʒ"), ("ʧ", "tʃ"), ("A", "eɪ"), ("I", "aɪ"), ("O", "oʊ"), ("W", "aʊ"), ("Y", "ɔɪ"),
+                 ("ᵊ", "ə"), ("T", "t"), ("ɝ", "ɜɹ"), ("ɚ", "əɹ")]
+
+
+def ipa_key(s):
+    """Reduce a pronunciation to its sounds: no stress, length, syllable or tie marks, one spelling per sound."""
+    for a, b in [("d͡ʒ", "dʒ"), ("t͡ʃ", "tʃ"), ("n̩", "n"), ("l̩", "l"), ("ɝ", "ɜɹ"), ("ɚ", "əɹ"), ("r", "ɹ"), ("ɒ", "ɑ"), ("ɾ", "t")]:
+        s = s.replace(a, b)
+    return re.sub(r"[ˈˌ.ː/\s\-͡]", "", s)
+
+
+def glossary_checks(glossary, pipeline):
+    """Check each entry has a source, and that what the voice is told to say matches the source's IPA."""
+    rows, problems = [], []
+    for term, e in sorted(glossary.items()):
+        if not e.get("source") or not e.get("ipa"):
+            problems.append(f"Glossary: '{term}' has no source or IPA; add a dictionary or official source")
+            continue
+        phon = pipeline.g2p(e["say"])[0]
+        voice = phon
+        for a, b in MISAKI_TO_IPA:
+            voice = voice.replace(a, b)
+        ok = ipa_key(voice) in {ipa_key(x) for x in e["ipa"]}
+        rows.append(f"| {term} | /{e['ipa'][0].strip('/')}/ | /{voice}/ | {'✅' if ok else '❌'} | {e['source']} |")
+        if not ok:
+            problems.append(f"Glossary: the voice says '{term}' as /{voice}/, the source gives /{e['ipa'][0]}/")
+    return rows, problems
+
+
+TECH_TERM = re.compile(r"\b(?:[A-Z]{2,}[a-z]*|[a-z]+_[a-z_]+|[\w-]+\.(?:json|php|js|css|html))\b")
+
+
+def unchecked_terms(spec, glossary):
+    """Technical-looking words the voice reads that the glossary does not cover."""
+    found = set()
+    for scene in spec["scenes"]:
+        found.update(TECH_TERM.findall(scene.get("say", scene["narration"])))
+    return sorted(t for t in found if t not in glossary)
+
+
+def term_pattern(term):
+    return re.compile(r"(?<![\w.-])" + re.escape(term) + r"(?![\w-])")
+
+
+def apply_glossary(text, glossary, pipeline=None):
+    """Replace glossary terms in the voice text. With a pipeline, each term becomes Kokoro's [term](/phonemes/)
+    markup, so the voice says it right; without one, it becomes the plain respelling, which is what the
+    speech recogniser is expected to hear."""
+    for term in sorted(glossary, key=len, reverse=True):
+        sound = glossary[term]["say"]
+        rep = sound if pipeline is None else f"[{term}](/{pipeline.g2p(sound)[0]}/)"
+        text = term_pattern(term).sub(lambda m, r=rep: r, text)
+    return text
+
+
 def caption_chunks(text, limit=84):
     """Split narration into caption lines of similar length, each at most `limit` characters where possible."""
     words = text.split()
@@ -198,8 +262,10 @@ def ts(sec, sep=","):
 
 
 def norm_words(text):
-    text = text.lower().replace(".php", " php").replace("-", " ").replace("'", "")
-    return re.findall(r"[a-z0-9]+", text)
+    text = re.sub(r"(\w)\.(\w)", r"\1 dot \2", text.lower()).replace("-", " ").replace("'", "")
+    words = " ".join(re.findall(r"[a-z0-9]+", text))
+    words = re.sub(r"\bp h p\b", "php", words)
+    return words.split()
 
 
 def word_diff(expected, heard):
@@ -225,6 +291,7 @@ def main():
 
     from kokoro import KPipeline
     pipeline = KPipeline(lang_code="a", repo_id="hexgrad/Kokoro-82M")
+    glossary = load_glossary(spec)
 
     footer = "AI-generated narration (Kokoro-82M) · draft for review"
     clips, srt, vtt, t0, problems = [], [], ["WEBVTT", ""], 0.0, []
@@ -232,7 +299,7 @@ def main():
         h = out / f"scene{i:02}.html"; h.write_text(scene_html(scene, base, footer))
         render_png(h, out / f"scene{i:02}.png")
         spoken = scene.get("say", scene["narration"])
-        audio = tts(pipeline, spoken, voice)
+        audio = tts(pipeline, apply_glossary(spoken, glossary, pipeline), voice)
         audio = np.concatenate([audio, np.zeros(int(PAD * SR), dtype="float32")])
         sf.write(out / f"scene{i:02}.wav", audio, SR)
         dur = len(audio) / SR
@@ -288,11 +355,21 @@ def main():
             x = np.interp(np.arange(0, len(a), SR / 16000), np.arange(len(a)), a).astype("float32")
             heard = " ".join(s.text.strip() for s in model.transcribe(x, language="en")[0])
             scene = spec["scenes"][i - 1]
-            wer, diffs = word_diff(scene.get("say", scene["narration"]), heard)
+            spoken = scene.get("say", scene["narration"])
+            # the recogniser may write either the term or its respelling ("JSON" or "Jason"), so take the closer one
+            wer, diffs = min(word_diff(spoken, heard), word_diff(apply_glossary(spoken, glossary), heard), key=lambda r: r[0])
             report.append(f"| {i} | {wer:.0%} | {'; '.join(diffs) or 'none'} |")
             if wer > 0.10:
                 problems.append(f"Scene {i}: word error rate {wer:.0%}, listen to it")
         report.append("")
+    g_rows, g_problems = glossary_checks(glossary, pipeline)
+    problems += g_problems
+    report += ["## Pronunciation glossary (checked against its sources)", "",
+               "| Term | Source IPA | Voice says | Match | Source |", "|---|---|---|---|---|"] + g_rows + [""]
+    missing = unchecked_terms(spec, glossary)
+    if missing:
+        report += ["Technical terms in the narration with no glossary entry (listen to these, or add a sourced entry): "
+                   + ", ".join(f"`{t}`" for t in missing), ""]
     style_problems, style_notes = style_checks(spec)
     problems += style_problems
     report += ["## Learn WordPress style", "", "| Text / background | Contrast (AA needs 4.5:1) |", "|---|---|"]

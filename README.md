@@ -26,6 +26,18 @@ Every frame carries the line "AI-generated narration (Kokoro-82M) · draft for r
 
 In a [test with WordPress terms](examples/pronunciation-probe/scenes.json), the voice pronounced `wp_enqueue_script` as "and q" and `esc_attr` as "adder". A scene can have a separate `say` text for the voice while the captions keep the correct code name, but whether a phonetic fix sounds right still has to be checked by ear. The evaluation narrows down what to listen to; it does not replace listening.
 
+### Pronunciation glossary
+
+`pronunciation.json` lists terms with how they are pronounced and where that comes from. Each entry has:
+
+- `ipa`: the pronunciation a published source gives, in IPA (General American where the source lists several);
+- `source`: that source, such as the term's Wiktionary entry, a standard, or the project itself;
+- `say`: how the voice is told to say it, in ordinary words, for example `"JSON"` → `"Jason"`.
+
+The build turns `say` into phonemes for Kokoro and compares them with the source's IPA, ignoring stress and length marks. The evaluation report lists every entry with both pronunciations and the source, and fails when they don't match or an entry has no source. For example, Kokoro on its own says "Gutenberg" with a "gyoo" sound; the check flags that against the dictionary's /ˈɡutn̩ˌbɝɡ/. The report also lists technical terms in the narration that have no glossary entry yet, so you know what to listen to.
+
+Only the voice changes: captions and the transcript keep the real term. A lesson can add its own entries with a `"pronunciation"` object in its `scenes.json`. Terms with no published pronunciation, such as most function names, still need a human listening pass. Thanks to laxmariappan (Training team) for suggesting a glossary.
+
 See a [sample evaluation report](docs/sample-eval.md).
 
 ## Requirements

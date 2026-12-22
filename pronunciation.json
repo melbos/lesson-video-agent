@@ -1,0 +1,70 @@
+{
+  "_about": "Pronunciation glossary for the narration voice. Every entry needs a published source: a dictionary (Wiktionary IPA), a standard, or the project or creator itself. 'ipa' holds the pronunciations the source gives (General American where it lists several); 'say' is how the voice is told to say it, in ordinary words. The build checks that the phonemes the voice gets for 'say' match one of the 'ipa' forms, and stops on an entry without a source. Captions and transcripts keep the original term. A lesson can add entries with a \"pronunciation\" object in its scenes.json, in the same format.",
+  "terms": {
+    "JSON": {
+      "say": "Jason",
+      "ipa": [
+        "ˈd͡ʒeɪsən",
+        "ˈd͡ʒeɪˌsɑn"
+      ],
+      "source": "https://en.wiktionary.org/wiki/JSON",
+      "also": "ISO/IEC 21778:2017 (ECMA-404) gives /ˈdʒeɪ.sən/; https://en.wikipedia.org/wiki/JSON"
+    },
+    "block.json": {
+      "say": "block dot Jason",
+      "ipa": [
+        "ˈblɑk ˈdɑt ˈd͡ʒeɪsən"
+      ],
+      "source": "https://en.wiktionary.org/wiki/JSON"
+    },
+    "theme.json": {
+      "say": "theme dot Jason",
+      "ipa": [
+        "ˈθim ˈdɑt ˈd͡ʒeɪsən"
+      ],
+      "source": "https://en.wiktionary.org/wiki/JSON"
+    },
+    "Gutenberg": {
+      "say": "Gooten berg",
+      "ipa": [
+        "ˈɡutn̩ˌbɝɡ"
+      ],
+      "source": "https://en.wiktionary.org/wiki/Gutenberg"
+    },
+    "API": {
+      "say": "API",
+      "ipa": [
+        "ˌeɪˌpiˈaɪ"
+      ],
+      "source": "https://en.wiktionary.org/wiki/API"
+    },
+    "CSS": {
+      "say": "C S S",
+      "ipa": [
+        "ˌsi ˌɛs ˈɛs"
+      ],
+      "source": "https://en.wiktionary.org/wiki/CSS"
+    },
+    "URL": {
+      "say": "U R L",
+      "ipa": [
+        "ˌjuˌɑɹˈɛl"
+      ],
+      "source": "https://en.wiktionary.org/wiki/URL"
+    },
+    "nonce": {
+      "say": "nonce",
+      "ipa": [
+        "nɑns"
+      ],
+      "source": "https://en.wiktionary.org/wiki/nonce"
+    },
+    "Ajax": {
+      "say": "Ajax",
+      "ipa": [
+        "ˈeɪ.d͡ʒæks"
+      ],
+      "source": "https://en.wiktionary.org/wiki/Ajax"
+    }
+  }
+}
