@@ -31,18 +31,6 @@ CONTRAST_PAIRS = {"white text on blue slides": (WHITE, BLUE), "code text on whit
                   "file label on white": (MUTED, WHITE), "code text on highlighted line": (INK, HL_BG),
                   "draft marker on blue": ("#c9d0f0", BLUE), "draft marker on white": ("#6c7781", WHITE)}
 
-# Thumbnail palettes, after the four colour palettes of the Figma Video thumbnail generator
-# (figma.com/community/file/1375107797467980582): a light peach-to-lilac gradient, white, WordPress blue and dark.
-# Each: (gradient start, gradient end, title, subtitle, logo and curves). The contrast check uses the lighter gradient end.
-THUMB_PALETTES = {
-    "peach": ("#f6e6df", "#e3e3f6", "#1e1e1e", "#2f2f2f", "#3858e9"),
-    "white": ("#ffffff", "#f1f3fb", "#1e1e1e", "#2f2f2f", "#3858e9"),
-    "blue": ("#3858e9", "#2f4cd2", "#ffffff", "#ffffff", "#ffffff"),
-    "dark": ("#1e1e1e", "#101517", "#ffffff", "#e0e0e0", "#ffffff"),
-}
-for _name, (_a, _b, _title, _sub, _logo) in THUMB_PALETTES.items():
-    CONTRAST_PAIRS[f"thumbnail title, {_name} palette"] = (_title, _a if _name in ("peach", "white") else _b)
-
 
 def _font_face(family, filename, fmt):
     f = ASSETS / filename
@@ -138,83 +126,204 @@ def scene_html(scene, base, footer):
     return f'<!DOCTYPE html><html><head><meta charset="utf-8"><style>{CSS}{extra_css}</style></head><body class="{body_cls}">{inner}<div class="foot">{esc(footer)}</div></body></html>'
 
 
-# Thumbnail kinds, after the General and Series frames of the Figma Video thumbnail generator.
-# label: text next to the W logo at the top; label_style: sans, mono or chip; title_font: sans or serif;
-# corner: "org" (W logo + WordPress.org) or "w" (a large W logo); mark: logo colour instead of the palette's;
-# names: whether a speaker name may appear (lessons and tutorials show no face or instructor name).
-THUMB_KINDS = {
-    "lesson": dict(label="", palette="peach", label_style="sans", title_font="sans", corner="org", names=False),
-    "tutorial": dict(label="Tutorial", palette="white", label_style="sans", title_font="sans", corner="org", names=False),
-    "workshop": dict(label="Online Workshop", palette="white", label_style="sans", title_font="serif", corner="org", names=True),
-    "developer-hours": dict(label="Developer Hours", palette="dark", label_style="mono", title_font="sans", corner="org",
-                            mark="#4ab866", names=True),
-    "event": dict(label="Event", palette="white", label_style="sans", title_font="sans", corner="w", names=True),
-    "briefing": dict(label="WP Briefing", palette="blue", label_style="chip", title_font="serif", corner="org", names=True),
+# Thumbnails follow the Components page of the Figma Video thumbnail generator
+# (figma.com/community/file/1375107797467980582). Its frames are 1280x720; the HTML is laid out in those
+# units and zoomed 1.5x to 1920x1080. No layout shows a face or photo of a person.
+
+# The four colour variants every General component has, with the generator's names:
+# (background, title, subtitle, logo and outlines, curves)
+THUMB_PALETTES = {
+    "pomegranate": ("linear-gradient(135deg,#f4ddd6 0%,#ebe2ee 50%,#dfe2f7 100%)", "#1e1e1e", "#2f2f2f", "#3858e9", "#3858e9"),
+    "light": ("linear-gradient(135deg,#ffffff 0%,#f3f4fd 50%,#e7e9fb 100%)", "#1e1e1e", "#2f2f2f", "#3858e9", "#3858e9"),
+    "blue": ("linear-gradient(135deg,#3b5bec 0%,#3150dc 100%)", "#ffffff", "#ffffff", "#ffffff", "#ffffff"),
+    "dark-blue": ("linear-gradient(135deg,#1b1d3c 0%,#272b5c 100%)", "#ffffff", "#e6e8ff", "#ffffff", "#8f9cff"),
+}
+# Contrast is checked against both ends of each gradient.
+_THUMB_BG_ENDS = {"pomegranate": ("#f4ddd6", "#dfe2f7"), "light": ("#ffffff", "#e7e9fb"),
+                  "blue": ("#3b5bec", "#3150dc"), "dark-blue": ("#1b1d3c", "#272b5c")}
+for _name, (_bg, _title, _sub, _mark, _curve) in THUMB_PALETTES.items():
+    for _end in _THUMB_BG_ENDS[_name]:
+        CONTRAST_PAIRS[f"thumbnail title, {_name} ({_end})"] = (_title, _end)
+
+# General layouts (lesson thumbnails), named after the components they follow.
+THUMB_LAYOUTS = {
+    "text": "Text serif / Text sans serif: title at the top, inserter button, WordPress.org bottom right",
+    "block-text": "Block text: title in a selected block with the block toolbar, WordPress.org bottom right",
+    "text-editor": "Text + Editor: title above the block editor's top toolbar",
+    "text-image": "Text + Image block: title on the left, a tall image on the right with resize handles",
+    "image-text": "Text block + Image: a tall image on the left, the title in a selected block on the right",
+    "circle-image": "Circle image: title on the left, a round image in dashed circles on the right",
+}
+# Series kinds have one fixed design each, as in the generator.
+THUMB_KINDS = ("lesson", "workshop", "event", "developer-hours", "briefing")
+
+_ICON = {
+    "drag": '<svg viewBox="0 0 24 24"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>',
+    "updown": '<svg viewBox="0 0 24 24"><path d="M12 4l5 5-1.4 1.4L12 6.8 8.4 10.4 7 9zm0 16l-5-5 1.4-1.4 3.6 3.6 3.6-3.6L17 15z"/></svg>',
+    "bookmark": '<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-5-6 5z"/></svg>',
+    "para": '<svg viewBox="0 0 24 24"><path d="M10 4h8v2h-2v14h-2V6h-2v14h-2v-8a4 4 0 0 1 0-8z"/></svg>',
+    "alignwide": '<svg viewBox="0 0 24 24"><path d="M4 5h16v2H4zm0 4h16v6H4zm0 8h16v2H4z"/></svg>',
+    "align": '<svg viewBox="0 0 24 24"><path d="M4 6h16v2H4zM4 11h10v2H4zM4 16h16v2H4z"/></svg>',
+    "bold": '<svg viewBox="0 0 24 24"><path d="M7 4h6a4 4 0 0 1 2.7 7A4.5 4.5 0 0 1 13.5 20H7zm3 3v4h3a2 2 0 0 0 0-4zm0 7v3h3.5a1.5 1.5 0 0 0 0-3z"/></svg>',
+    "italic": '<svg viewBox="0 0 24 24"><path d="M10 4h8v2h-3l-3 12h3v2H7v-2h3l3-12h-3z"/></svg>',
+    "link": '<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1 1.4 1.4 1-1a2 2 0 0 1 2.9 2.9l-3 3a2 2 0 0 1-2.9 0zM14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1-1.4-1.4-1 1a2 2 0 0 1-2.9-2.9l3-3a2 2 0 0 1 2.9 0z"/></svg>',
+    "more": '<svg viewBox="0 0 24 24"><circle cx="12" cy="6" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="18" r="1.8"/></svg>',
+    "plus": '<svg viewBox="0 0 24 24"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg>',
+    "pencil": '<svg viewBox="0 0 24 24"><path d="M15 4l5 5L9 20H4v-5zm0 2.8L6 15.8V18h2.2l9-9z"/></svg>',
+    "undo": '<svg viewBox="0 0 24 24"><path d="M9 7V4L4 9l5 5v-3h5a4 4 0 0 1 0 8h-3v2h3a6 6 0 0 0 0-12z"/></svg>',
+    "redo": '<svg viewBox="0 0 24 24"><path d="M15 7V4l5 5-5 5v-3h-5a4 4 0 0 0 0 8h3v2h-3a6 6 0 0 1 0-12z"/></svg>',
+    "list": '<svg viewBox="0 0 24 24"><path d="M4 6h2v2H4zm4 0h12v2H8zM4 11h2v2H4zm4 0h12v2H8zm-4 5h2v2H4zm4 0h12v2H8z"/></svg>',
 }
 
 
-def thumbnail_html(spec):
-    """A thumbnail in the layout of the Figma Video thumbnail generator: W logo and the kind's label at the top,
-    a large title, an italic serif subtitle, dashed curves and WordPress.org (or a large W) bottom right.
-    Lessons and tutorials show no face or instructor name, as the Learn handbook asks; no kind shows a photo."""
+def _toolbar(*names):
+    return '<div class="tb">' + "".join('<span class="sep"></span>' if n == "|" else
+                                        '<b class="h1">H1</b>' if n == "H1" else f'<span class="ic">{_ICON[n]}</span>'
+                                        for n in names) + "</div>"
+
+
+def thumbnail_html(spec, image_uri=None, img_pos="center"):
+    """A thumbnail after a component of the Figma Video thumbnail generator. Lessons use one of the General
+    layouts in one of its four colour variants; series kinds (workshop, event, developer-hours, briefing)
+    have their own fixed design. Speaker names appear only on series kinds; no kind shows a face."""
     intro, t = spec["scenes"][0], spec.get("thumbnail", {})
-    kind_name = t.get("kind", "lesson")
-    if kind_name not in THUMB_KINDS:
-        raise ValueError(f"unknown thumbnail kind {kind_name}; use one of {', '.join(THUMB_KINDS)}")
-    kind = THUMB_KINDS[kind_name]
-    title = t.get("title", intro["heading"])
-    subtitle = t.get("subtitle", intro.get("kicker", ""))
-    speaker = t.get("speaker", "") if kind["names"] else ""
-    if t.get("speaker") and not kind["names"]:
-        print(f"thumbnail: speaker left out, a {kind_name} thumbnail shows no instructor name", flush=True)
-    label = t.get("label", kind["label"])
-    episode = t.get("episode", "")
-    palette = t.get("palette", kind["palette"])
+    kind = t.get("kind", "lesson")
+    if kind not in THUMB_KINDS:
+        raise ValueError(f"unknown thumbnail kind {kind}; use one of {', '.join(THUMB_KINDS)}")
+    layout, palette = t.get("layout", "text"), t.get("palette", "pomegranate")
+    if layout not in THUMB_LAYOUTS:
+        raise ValueError(f"unknown thumbnail layout {layout}; use one of {', '.join(THUMB_LAYOUTS)}")
     if palette not in THUMB_PALETTES:
         raise ValueError(f"unknown thumbnail palette {palette}; use one of {', '.join(THUMB_PALETTES)}")
-    a, b, ink, sub, mark = THUMB_PALETTES[palette]
-    mark = kind.get("mark", mark)
-    logo_file = ASSETS / "WordPress-logotype-wmark.png"
-    # Drawn as a mask in the palette's colour; a data: URL, because Chrome does not load masks from file: URLs.
-    logo = (f'<span class="w" style="-webkit-mask-image:url(data:image/png;base64,{base64.b64encode(logo_file.read_bytes()).decode()})"></span>'
-            if logo_file.exists() else "")
-    size = 150 if len(title) <= 28 else 124 if len(title) <= 48 else 104
-    serif = kind["title_font"] == "serif"
+    if kind == "lesson" and ("image" in layout) and not image_uri:
+        raise ValueError(f'thumbnail layout {layout} needs "image": a file next to scenes.json, or "scene:N" for a scene of the video')
+    if kind == "lesson" and t.get("speaker"):
+        print("thumbnail: speaker left out, a lesson thumbnail shows no instructor name", flush=True)
     esc = html.escape
-    if kind["label_style"] == "chip":
-        tag = (f'<span class="chip">{esc(label)}</span>' if label else "") + (f'<span class="ep">{esc(episode)}</span>' if episode else "")
-    elif label:
-        tag = f'<span class="label {kind["label_style"]}">{esc(label)}</span>'
+    title = esc(t.get("title", intro["heading"]))
+    subtitle = esc(t.get("subtitle", intro.get("kicker", "")))
+    speaker = esc(t.get("speaker", "")) if kind != "lesson" else ""
+    serif = t.get("font", "serif") == "serif"
+    logo_file = ASSETS / "WordPress-logotype-wmark.png"
+    mask = f"url(data:image/png;base64,{base64.b64encode(logo_file.read_bytes()).decode()})" if logo_file.exists() else "none"
+    W_ = lambda cls="": f'<span class="w {cls}"></span>'
+    plus = f'<span class="plus">{_ICON["plus"]}</span>'
+    n = len(intro["heading"]) if "title" not in t else len(t["title"])
+
+    if kind == "lesson":
+        bg, ink, sub, mark, curve = THUMB_PALETTES[palette]
+        sel = "#3858e9" if palette in ("pomegranate", "light") else "rgba(255,255,255,.85)"
+        decor = (f'<svg class="curves" viewBox="0 0 1280 720" fill="none" stroke="{curve}" stroke-opacity=".28" stroke-width="1.5" '
+                 'stroke-dasharray="6 8"><path d="M760 0 C 760 160, 1000 120, 1000 300 S 1280 420, 1280 420"/>'
+                 '<path d="M0 560 C 180 520, 300 640, 520 600 S 760 720, 760 720"/><path d="M1080 720 C 1080 600, 1180 560, 1280 560"/></svg>')
+        org = f'<div class="org">{W_("sm")}<span>WordPress.org</span></div>'
+        size = 84 if n <= 28 else 68 if n <= 48 else 54
+        sub_html = f'<p class="sub">{subtitle}</p>' if subtitle else ""
+        if layout == "text":
+            body = f'<div class="t top"><h1>{title}</h1>{sub_html}</div><div class="plus-r">{plus}</div>{org}'
+        elif layout == "block-text":
+            body = (f'<div class="mid"><div class="sel">{_toolbar("drag", "updown", "|", "align", "|", "bold", "italic", "link", "|", "more")}'
+                    f'<h1>{title}</h1>{plus}</div>{sub_html}</div>{org}')
+        elif layout == "text-editor":
+            body = (f'<div class="t top" style="right:120px"><h1>{title}</h1>{sub_html}</div>'
+                    f'<div class="ed"><span class="edw">{W_()}</span><span class="edplus">{_ICON["plus"]}</span>'
+                    + "".join(f'<span class="ic">{_ICON[k]}</span>' for k in ("pencil", "undo", "redo", "list")) + "</div>")
+        elif layout == "text-image":
+            size = int(size * .9)
+            body = (f'<div class="t top" style="right:520px"><h1>{title}</h1>{sub_html}</div>{W_("big bl")}'
+                    f'<div class="img vert r"><img src="{image_uri}" alt=""><i class="hd hl"></i><i class="hd hb"></i></div>')
+        elif layout == "image-text":
+            size = int(size * .82)
+            body = (f'<div class="img vert l"><img src="{image_uri}" alt=""></div>'
+                    f'<div class="t" style="left:600px;right:64px;top:64px"><div class="sel">'
+                    f'<h1>{title}</h1>{plus}</div>{sub_html}</div>{W_("big br")}')
+        else:  # circle-image
+            size = int(size * .9)
+            body = (f'{W_("tl")}<div class="t" style="right:640px;top:50%;transform:translateY(-50%)"><h1>{title}</h1>{sub_html}</div>'
+                    f'<svg class="rings" viewBox="0 0 1280 720" fill="none" stroke="{curve}" stroke-opacity=".3" stroke-width="1.5" stroke-dasharray="5 7">'
+                    '<circle cx="940" cy="360" r="215"/><circle cx="940" cy="360" r="290"/><circle cx="940" cy="360" r="370"/></svg>'
+                    f'<div class="img circ"><img src="{image_uri}" alt=""></div>'
+                    f'<span class="chip-ic" style="left:690px;top:300px">{_ICON["pencil"]}</span>'
+                    f'<span class="chip-ic" style="left:1100px;top:150px">{_ICON["list"]}</span><div class="plus-r" style="top:560px">{plus}</div>')
+        title_font = '"EB Garamond",Garamond,Georgia,serif' if serif else "Inter,sans-serif"
+        css = (f"body{{background:{bg};color:{ink}}}h1{{font-family:{title_font};font-weight:{400 if serif else 500};font-size:{size}px;"
+               f"letter-spacing:{'0' if serif else '-.01em'}}}.w{{background:{mark}}}.org{{color:{mark}}}.sub{{color:{sub}}}"
+               f".sel{{outline-color:{sel}}}.plus{{{'background:#1e1e1e;color:#fff' if palette in ('pomegranate', 'light') else 'border:1.5px solid #fff;color:#fff'}}}"
+               f".img.vert.r{{outline-color:{sel}}}")
     else:
-        tag = ""
-    top = f'<div class="top">{logo if kind["corner"] == "org" else ""}{tag}</div>'
-    corner = (f'<div class="org">{logo}<span>WordPress.org</span></div>' if kind["corner"] == "org"
-              else f'<div class="big">{logo}</div>')
-    who = f'<div class="who">{esc(speaker)}</div>' if speaker else ""
+        dots = "#3858e9" if kind in ("workshop", "event") else "#ffffff"
+        decor = (f'<svg class="curves" viewBox="0 0 1280 720"><defs><pattern id="d" width="28" height="28" patternUnits="userSpaceOnUse">'
+                 f'<circle cx="2" cy="2" r="1.6" fill="{dots}"/></pattern><radialGradient id="f" cx="1" cy="1" r="1.1">'
+                 '<stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity=".12"/></radialGradient>'
+                 '<mask id="m"><rect width="1280" height="720" fill="url(#f)"/></mask></defs>'
+                 f'<rect width="1280" height="720" fill="url(#d)" mask="url(#m)" opacity="{.55 if kind in ("workshop", "event") else .22}"/></svg>')
+        who = f'<p class="who">{speaker}</p>' if speaker else ""
+        if kind == "workshop":
+            css = "body{background:#eef1fe;color:#1e1e1e}.w{background:#3858e9}.sel{outline-color:#3858e9}.plus{background:#1e1e1e;color:#fff}"
+            body = (f'<div class="head">{W_()}<span class="lab">{esc(t.get("label", "Online Workshop"))}</span></div>'
+                    f'<div class="tbr">{_toolbar("bookmark", "drag", "updown", "|", "alignwide", "H1", "align")}</div>'
+                    f'<div class="t" style="top:205px"><div class="sel wide"><h1 style="font-size:{72 if n <= 32 else 60 if n <= 50 else 50}px">{title}</h1>{plus}</div></div>'
+                    f'<div class="foot">{who}</div>')
+        elif kind == "event":
+            css = "body{background:linear-gradient(135deg,#ffffff,#eef0fb);color:#1e1e1e}.w{background:#3858e9}"
+            body = (f'<p class="evname">{esc(t.get("label", "WordPress Event"))}</p>'
+                    f'<div class="t" style="top:255px"><h1 style="font-size:{72 if n <= 32 else 58 if n <= 50 else 46}px">{title}</h1></div>'
+                    f'<div class="foot">{who}</div>{W_("big br")}')
+        elif kind == "developer-hours":
+            lines = t.get("lines") or ([subtitle] if subtitle else [])
+            css = "body{background:#1e1e1e;color:#fff}.w{background:#3fd47a}"
+            body = (f'<div class="head">{W_()}<span class="lab mono">{esc(t.get("label", "Developer Hours"))}</span></div>'
+                    f'<div class="t" style="top:255px"><h1 style="font-size:{72 if n <= 32 else 58 if n <= 50 else 46}px">{title}</h1>'
+                    + "".join(f'<p class="mono-l">{esc(x)}</p>' for x in lines[:2]) + "</div>")
+        else:  # briefing
+            css = "body{background:linear-gradient(135deg,#3b5bec,#3150dc);color:#fff}.w{background:#fff}"
+            ep = esc(t.get("episode", ""))
+            body = (f'<div class="head">{W_()}<span class="chip">{esc(t.get("label", "WP Briefing"))}</span>'
+                    f'{f"<span class=ep>{ep}</span>" if ep else ""}</div>'
+                    f'<div class="t" style="top:235px;right:420px"><h1 class="serif" style="font-size:{80 if n <= 32 else 62 if n <= 50 else 50}px">{title}</h1>'
+                    f'{f"<p class=who>with {speaker}</p>" if speaker else ""}</div>')
     return f"""<!DOCTYPE html><html><head><meta charset="utf-8"><style>
 {_font_face("EB Garamond", "EBGaramond.ttf", "truetype")}{_font_face("Inter", "Inter-latin.woff2", "woff2")}
-*{{box-sizing:border-box}}html,body{{margin:0;width:{W}px;height:{H}px;overflow:hidden}}
-body{{background:linear-gradient(120deg,{a} 0%,{b} 100%);font-family:Inter,"Helvetica Neue",Arial,sans-serif;color:{ink};position:relative}}
-.w{{display:block;width:118px;height:118px;background:{mark};-webkit-mask-size:contain;-webkit-mask-repeat:no-repeat;flex:none}}
-.top{{position:absolute;top:84px;left:110px;display:flex;align-items:center;gap:34px}}
-.label{{font-size:52px;font-weight:600}}.label.mono{{font-family:Menlo,monospace;font-weight:500}}
-.chip{{background:#fff;color:#2f4cd2;border-radius:14px;padding:12px 28px;font-size:44px;font-weight:600}}
-.ep{{font-family:Menlo,monospace;font-size:42px;letter-spacing:.08em;text-transform:uppercase}}
-svg{{position:absolute;inset:0}}
-.text{{position:absolute;left:110px;right:520px;top:50%;transform:translateY(-44%)}}
-h1{{font-weight:{400 if serif else 500};font-size:{size + 12 if serif else size}px;line-height:1.08;letter-spacing:{0 if serif else "-.02em"};margin:0;
-   font-family:{'"EB Garamond",Garamond,Georgia,serif' if serif else "inherit"}}}
-p{{font-family:"EB Garamond",Garamond,Georgia,serif;font-style:italic;font-size:70px;color:{sub};margin:44px 0 0}}
-.who{{position:absolute;left:110px;bottom:84px;font-size:46px;font-weight:500;color:{sub}}}
-.org{{position:absolute;right:110px;bottom:84px;display:flex;align-items:center;gap:18px;font-size:44px;font-weight:500;color:{mark}}}
-.org .w{{width:64px;height:64px}}
-.big{{position:absolute;right:110px;bottom:84px}}.big .w{{width:190px;height:190px}}
-</style></head><body>
-<svg viewBox="0 0 {W} {H}" fill="none" stroke="{mark}" stroke-opacity=".35" stroke-width="3" stroke-dasharray="10 14">
-<circle cx="1600" cy="430" r="330"/><path d="M1180 1080 C 1300 760, 1700 700, 1920 820"/><path d="M0 980 C 300 900, 520 1010, 760 1080"/></svg>
-{top}<div class="text"><h1>{esc(title)}</h1>{f"<p>{esc(subtitle)}</p>" if subtitle else ""}</div>
-{who}{corner}
-</body></html>"""
+*{{box-sizing:border-box;margin:0}}html{{width:{W}px;height:{H}px;overflow:hidden}}
+body{{width:1280px;height:720px;zoom:{W / 1280};position:relative;overflow:hidden;font-family:Inter,"Helvetica Neue",Arial,sans-serif}}
+svg.curves,svg.rings{{position:absolute;inset:0;width:1280px;height:720px}}
+.w{{display:block;width:56px;height:56px;-webkit-mask:{mask} center/contain no-repeat;flex:none}}
+.w.sm{{width:30px;height:30px}}.w.big{{position:absolute;width:76px;height:76px}}.w.br{{right:64px;bottom:56px}}.w.bl{{left:64px;bottom:56px}}
+.w.tl{{position:absolute;left:64px;top:56px}}
+h1{{line-height:1.12;margin:0}}h1.serif{{font-family:"EB Garamond",Garamond,Georgia,serif;font-weight:400}}
+.t{{position:absolute;left:64px;right:180px}}.t.top{{top:64px}}
+.sub{{font-family:"EB Garamond",Garamond,Georgia,serif;font-style:italic;font-size:34px;margin-top:22px}}
+.org{{position:absolute;right:64px;bottom:56px;display:flex;align-items:center;gap:10px;font-size:22px;font-weight:500}}
+.plus{{width:40px;height:40px;border-radius:3px;display:grid;place-items:center}}.plus svg{{width:28px;height:28px;fill:currentColor}}
+.plus-r{{position:absolute;right:64px;top:250px}}
+.sel{{position:relative;display:inline-block;outline:2px solid;outline-offset:14px;border-radius:2px;margin-top:6px}}
+.sel .plus{{position:absolute;right:-34px;bottom:-34px}}.sel.wide{{display:block;padding-right:40px}}
+.mid{{position:absolute;left:64px;right:64px;top:50%;transform:translateY(-38%);text-align:center}}.mid .sel{{text-align:center}}
+.mid .sel .tb{{position:absolute;left:-12px;top:-96px}}
+.tb{{display:inline-flex;align-items:center;background:#fff;border:1.5px solid #1e1e1e;border-radius:4px;height:56px;padding:0 6px;text-align:left}}
+.tb .ic{{width:42px;height:42px;display:grid;place-items:center}}.tb svg,.ed svg,.chip-ic svg{{width:26px;height:26px;fill:#1e1e1e}}
+.tb .sep{{width:1.5px;height:56px;background:#1e1e1e;margin:0 6px}}.tb .h1{{font-size:20px;padding:0 8px;color:#1e1e1e}}
+.ed{{position:absolute;left:64px;right:-8px;top:430px;bottom:-8px;background:#fff;border-radius:8px 0 0 0;display:flex;align-items:flex-start;gap:18px;
+    border:1.5px solid rgba(0,0,0,.1)}}
+.edw{{width:84px;height:84px;background:#1e1e1e;display:grid;place-items:center;border-radius:8px 0 0 0}}.edw .w{{background:#fff;width:48px;height:48px}}
+.edplus{{width:40px;height:40px;background:#3858e9;border-radius:3px;display:grid;place-items:center;margin:22px 0 0 16px}}.edplus svg{{fill:#fff}}
+.ed .ic{{margin-top:28px}}
+.img{{position:absolute}}.img img{{width:100%;height:100%;object-fit:cover;object-position:{img_pos};display:block}}
+.img.vert{{top:64px;width:400px;height:500px}}.img.vert.r{{right:64px;outline:2px solid;outline-offset:0}}.img.vert.l{{left:64px}}.img.vert.l img{{border-radius:6px}}
+.hd{{position:absolute;width:14px;height:14px;background:#fff;border:2px solid #3858e9;border-radius:50%}}.hl{{left:-8px;top:50%}}.hb{{bottom:-8px;left:50%}}
+.img.circ{{left:760px;top:180px;width:360px;height:360px}}.img.circ img{{border-radius:50%}}
+.chip-ic{{position:absolute;width:44px;height:44px;background:#fff;border-radius:4px;display:grid;place-items:center;box-shadow:0 1px 3px rgba(0,0,0,.2)}}
+.head{{position:absolute;left:64px;top:60px;display:flex;align-items:center;gap:26px}}
+.lab{{font-size:36px;font-weight:600}}.lab.mono{{font-family:Menlo,monospace;font-weight:400;letter-spacing:.02em}}
+.tbr{{position:absolute;right:64px;top:56px}}
+.foot{{position:absolute;left:64px;bottom:64px}}
+.who{{font-family:"EB Garamond",Garamond,Georgia,serif;font-style:italic;font-size:38px;margin-top:22px}}
+.evname{{position:absolute;left:64px;top:64px;font-family:"EB Garamond",Garamond,Georgia,serif;font-size:42px}}
+.mono-l{{font-family:Menlo,monospace;font-size:28px;color:#cfcfcf;margin-top:18px}}
+.chip{{background:#fff;color:#3150dc;border-radius:6px;padding:6px 16px;font-size:24px;font-weight:600}}
+.ep{{font-family:Menlo,monospace;font-size:22px;letter-spacing:.12em;text-transform:uppercase}}
+{css}
+</style></head><body>{decor}{body}</body></html>"""
 
 
 def contrast(fg, bg):
@@ -390,7 +499,18 @@ def main():
     spec = json.loads((base / "scenes.json").read_text())
     lang = spec.get("language", "en")
     out = base / "out"; out.mkdir(exist_ok=True)
-    (out / "thumbnail.html").write_text(thumbnail_html(spec))
+    image = spec.get("thumbnail", {}).get("image")
+    image_uri = None
+    if image and image.startswith("scene:"):
+        # a scene of the video as the image, e.g. the code: rendered here so --thumbnail-only works too
+        n = int(image.split(":", 1)[1])
+        (out / "thumbnail-scene.html").write_text(scene_html(spec["scenes"][n - 1], base, ""))
+        render_png(out / "thumbnail-scene.html", out / "thumbnail-scene.png")
+        image_uri = (out / "thumbnail-scene.png").as_uri()
+    elif image:
+        image_uri = (base / image).resolve().as_uri()
+    # a scene (code, a diagram) is cropped from its top left corner, where its content starts; a photo from its centre
+    (out / "thumbnail.html").write_text(thumbnail_html(spec, image_uri, "left top" if image and image.startswith("scene:") else "center"))
     render_png(out / "thumbnail.html", out / "thumbnail.png")
     if args.thumbnail_only:
         print(f"thumbnail: {out / 'thumbnail.png'}")
@@ -456,7 +576,7 @@ def main():
         "https://www.figma.com/community/file/1375107797467980582\n"
         "Guide: https://make.wordpress.org/design/handbook/resources/figma-thumbnail-generator/\n\n"
         f"- Title (sentence case): {th.get('title', intro['heading'])}\n- Subtitle: {th.get('subtitle', intro.get('kicker', ''))}\n"
-        f"- Kind: {th.get('kind', 'lesson')} · palette: {th.get('palette', THUMB_KINDS.get(th.get('kind', 'lesson'), {}).get('palette', 'peach'))}\n"
+        f"- Kind: {th.get('kind', 'lesson')} · layout: {th.get('layout', 'text')} · palette: {th.get('palette', 'pomegranate')}\n"
         "- No face or instructor name; vary the template and colour from the previous lesson.\n")
     (out / "transcript.md").write_text(transcript(spec, base))
     (out / "captions.srt").write_text("\n".join(srt)); (out / "captions.vtt").write_text("\n".join(vtt))
