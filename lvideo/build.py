@@ -1,9 +1,10 @@
 """Build a lesson video from a scenes.json: slides and code, AI narration, captions, and an evaluation report.
 
 Usage: python -m lvideo.build examples/13-theme-template [--voice af_heart]
-Output goes to <example>/out/: video.mp4, captions.srt, captions.vtt, transcript.md, thumbnail-text.md, eval.md, and the scene images and audio.
+Output goes to <example>/out/: video.mp4, captions.srt, captions.vtt, transcript.md, thumbnail.png, thumbnail-text.md, eval.md, and the scene images and audio.
+With --thumbnail-only it renders only thumbnail.png, without narration.
 """
-import argparse, html, json, os, re, shutil, subprocess, sys
+import argparse, base64, html, json, os, re, shutil, subprocess, sys
 from pathlib import Path
 
 import numpy as np
@@ -29,6 +30,18 @@ BLUE, WHITE, INK, MUTED, HL_BG = "#2334ad", "#ffffff", "#1e1e1e", "#50575e", "#e
 CONTRAST_PAIRS = {"white text on blue slides": (WHITE, BLUE), "code text on white editor": (INK, WHITE),
                   "file label on white": (MUTED, WHITE), "code text on highlighted line": (INK, HL_BG),
                   "draft marker on blue": ("#c9d0f0", BLUE), "draft marker on white": ("#6c7781", WHITE)}
+
+# Thumbnail palettes, after the four colour palettes of the Figma Video thumbnail generator
+# (figma.com/community/file/1375107797467980582): a light peach-to-lilac gradient, white, WordPress blue and dark.
+# Each: (gradient start, gradient end, title, subtitle, logo and curves). The contrast check uses the lighter gradient end.
+THUMB_PALETTES = {
+    "peach": ("#f6e6df", "#e3e3f6", "#1e1e1e", "#2f2f2f", "#3858e9"),
+    "white": ("#ffffff", "#f1f3fb", "#1e1e1e", "#2f2f2f", "#3858e9"),
+    "blue": ("#3858e9", "#2f4cd2", "#ffffff", "#ffffff", "#ffffff"),
+    "dark": ("#1e1e1e", "#101517", "#ffffff", "#e0e0e0", "#ffffff"),
+}
+for _name, (_a, _b, _title, _sub, _logo) in THUMB_PALETTES.items():
+    CONTRAST_PAIRS[f"thumbnail title, {_name} palette"] = (_title, _a if _name in ("peach", "white") else _b)
 
 
 def _font_face(family, filename, fmt):
@@ -123,6 +136,85 @@ def scene_html(scene, base, footer):
     else:
         raise ValueError(f"unknown scene type {t}")
     return f'<!DOCTYPE html><html><head><meta charset="utf-8"><style>{CSS}{extra_css}</style></head><body class="{body_cls}">{inner}<div class="foot">{esc(footer)}</div></body></html>'
+
+
+# Thumbnail kinds, after the General and Series frames of the Figma Video thumbnail generator.
+# label: text next to the W logo at the top; label_style: sans, mono or chip; title_font: sans or serif;
+# corner: "org" (W logo + WordPress.org) or "w" (a large W logo); mark: logo colour instead of the palette's;
+# names: whether a speaker name may appear (lessons and tutorials show no face or instructor name).
+THUMB_KINDS = {
+    "lesson": dict(label="", palette="peach", label_style="sans", title_font="sans", corner="org", names=False),
+    "tutorial": dict(label="Tutorial", palette="white", label_style="sans", title_font="sans", corner="org", names=False),
+    "workshop": dict(label="Online Workshop", palette="white", label_style="sans", title_font="serif", corner="org", names=True),
+    "developer-hours": dict(label="Developer Hours", palette="dark", label_style="mono", title_font="sans", corner="org",
+                            mark="#4ab866", names=True),
+    "event": dict(label="Event", palette="white", label_style="sans", title_font="sans", corner="w", names=True),
+    "briefing": dict(label="WP Briefing", palette="blue", label_style="chip", title_font="serif", corner="org", names=True),
+}
+
+
+def thumbnail_html(spec):
+    """A thumbnail in the layout of the Figma Video thumbnail generator: W logo and the kind's label at the top,
+    a large title, an italic serif subtitle, dashed curves and WordPress.org (or a large W) bottom right.
+    Lessons and tutorials show no face or instructor name, as the Learn handbook asks; no kind shows a photo."""
+    intro, t = spec["scenes"][0], spec.get("thumbnail", {})
+    kind_name = t.get("kind", "lesson")
+    if kind_name not in THUMB_KINDS:
+        raise ValueError(f"unknown thumbnail kind {kind_name}; use one of {', '.join(THUMB_KINDS)}")
+    kind = THUMB_KINDS[kind_name]
+    title = t.get("title", intro["heading"])
+    subtitle = t.get("subtitle", intro.get("kicker", ""))
+    speaker = t.get("speaker", "") if kind["names"] else ""
+    if t.get("speaker") and not kind["names"]:
+        print(f"thumbnail: speaker left out, a {kind_name} thumbnail shows no instructor name", flush=True)
+    label = t.get("label", kind["label"])
+    episode = t.get("episode", "")
+    palette = t.get("palette", kind["palette"])
+    if palette not in THUMB_PALETTES:
+        raise ValueError(f"unknown thumbnail palette {palette}; use one of {', '.join(THUMB_PALETTES)}")
+    a, b, ink, sub, mark = THUMB_PALETTES[palette]
+    mark = kind.get("mark", mark)
+    logo_file = ASSETS / "WordPress-logotype-wmark.png"
+    # Drawn as a mask in the palette's colour; a data: URL, because Chrome does not load masks from file: URLs.
+    logo = (f'<span class="w" style="-webkit-mask-image:url(data:image/png;base64,{base64.b64encode(logo_file.read_bytes()).decode()})"></span>'
+            if logo_file.exists() else "")
+    size = 150 if len(title) <= 28 else 124 if len(title) <= 48 else 104
+    serif = kind["title_font"] == "serif"
+    esc = html.escape
+    if kind["label_style"] == "chip":
+        tag = (f'<span class="chip">{esc(label)}</span>' if label else "") + (f'<span class="ep">{esc(episode)}</span>' if episode else "")
+    elif label:
+        tag = f'<span class="label {kind["label_style"]}">{esc(label)}</span>'
+    else:
+        tag = ""
+    top = f'<div class="top">{logo if kind["corner"] == "org" else ""}{tag}</div>'
+    corner = (f'<div class="org">{logo}<span>WordPress.org</span></div>' if kind["corner"] == "org"
+              else f'<div class="big">{logo}</div>')
+    who = f'<div class="who">{esc(speaker)}</div>' if speaker else ""
+    return f"""<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+{_font_face("EB Garamond", "EBGaramond.ttf", "truetype")}{_font_face("Inter", "Inter-latin.woff2", "woff2")}
+*{{box-sizing:border-box}}html,body{{margin:0;width:{W}px;height:{H}px;overflow:hidden}}
+body{{background:linear-gradient(120deg,{a} 0%,{b} 100%);font-family:Inter,"Helvetica Neue",Arial,sans-serif;color:{ink};position:relative}}
+.w{{display:block;width:118px;height:118px;background:{mark};-webkit-mask-size:contain;-webkit-mask-repeat:no-repeat;flex:none}}
+.top{{position:absolute;top:84px;left:110px;display:flex;align-items:center;gap:34px}}
+.label{{font-size:52px;font-weight:600}}.label.mono{{font-family:Menlo,monospace;font-weight:500}}
+.chip{{background:#fff;color:#2f4cd2;border-radius:14px;padding:12px 28px;font-size:44px;font-weight:600}}
+.ep{{font-family:Menlo,monospace;font-size:42px;letter-spacing:.08em;text-transform:uppercase}}
+svg{{position:absolute;inset:0}}
+.text{{position:absolute;left:110px;right:520px;top:50%;transform:translateY(-44%)}}
+h1{{font-weight:{400 if serif else 500};font-size:{size + 12 if serif else size}px;line-height:1.08;letter-spacing:{0 if serif else "-.02em"};margin:0;
+   font-family:{'"EB Garamond",Garamond,Georgia,serif' if serif else "inherit"}}}
+p{{font-family:"EB Garamond",Garamond,Georgia,serif;font-style:italic;font-size:70px;color:{sub};margin:44px 0 0}}
+.who{{position:absolute;left:110px;bottom:84px;font-size:46px;font-weight:500;color:{sub}}}
+.org{{position:absolute;right:110px;bottom:84px;display:flex;align-items:center;gap:18px;font-size:44px;font-weight:500;color:{mark}}}
+.org .w{{width:64px;height:64px}}
+.big{{position:absolute;right:110px;bottom:84px}}.big .w{{width:190px;height:190px}}
+</style></head><body>
+<svg viewBox="0 0 {W} {H}" fill="none" stroke="{mark}" stroke-opacity=".35" stroke-width="3" stroke-dasharray="10 14">
+<circle cx="1600" cy="430" r="330"/><path d="M1180 1080 C 1300 760, 1700 700, 1920 820"/><path d="M0 980 C 300 900, 520 1010, 760 1080"/></svg>
+{top}<div class="text"><h1>{esc(title)}</h1>{f"<p>{esc(subtitle)}</p>" if subtitle else ""}</div>
+{who}{corner}
+</body></html>"""
 
 
 def contrast(fg, bg):
@@ -292,11 +384,17 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("example"); ap.add_argument("--voice")
     ap.add_argument("--skip-eval", action="store_true")
+    ap.add_argument("--thumbnail-only", action="store_true", help="render only thumbnail.png")
     args = ap.parse_args()
     base = Path(args.example).resolve()
     spec = json.loads((base / "scenes.json").read_text())
     lang = spec.get("language", "en")
     out = base / "out"; out.mkdir(exist_ok=True)
+    (out / "thumbnail.html").write_text(thumbnail_html(spec))
+    render_png(out / "thumbnail.html", out / "thumbnail.png")
+    if args.thumbnail_only:
+        print(f"thumbnail: {out / 'thumbnail.png'}")
+        return 0
     glossary = load_glossary(spec)
 
     if lang in KOKORO_LANGS:
@@ -349,13 +447,16 @@ def main():
             problems.append(f"Scene {i}: {dur:.1f} s is outside 2–30 s")
         print(f"scene {i}: {dur:.1f} s", flush=True)
 
-    # The thumbnail is not made here: the handbook asks for the Figma thumbnail generator. This file holds the text for it.
-    intro = spec["scenes"][0]
+    # thumbnail.png (made above) follows the Figma Video thumbnail generator's layout, as a draft to review.
+    # This file holds the same text, for making or adjusting the thumbnail in Figma itself.
+    intro, th = spec["scenes"][0], spec.get("thumbnail", {})
     (out / "thumbnail-text.md").write_text(
         "# Text for the Figma thumbnail generator\n\n"
-        "Make the thumbnail with the Figma thumbnail generator: https://www.figma.com/community/file/1375107797467980582\n"
+        "thumbnail.png is a draft in the layout of the Figma thumbnail generator. To make or adjust it in Figma: "
+        "https://www.figma.com/community/file/1375107797467980582\n"
         "Guide: https://make.wordpress.org/design/handbook/resources/figma-thumbnail-generator/\n\n"
-        f"- Title (sentence case): {intro['heading']}\n- Subtitle: {intro.get('kicker', '')}\n"
+        f"- Title (sentence case): {th.get('title', intro['heading'])}\n- Subtitle: {th.get('subtitle', intro.get('kicker', ''))}\n"
+        f"- Kind: {th.get('kind', 'lesson')} · palette: {th.get('palette', THUMB_KINDS.get(th.get('kind', 'lesson'), {}).get('palette', 'peach'))}\n"
         "- No face or instructor name; vary the template and colour from the previous lesson.\n")
     (out / "transcript.md").write_text(transcript(spec, base))
     (out / "captions.srt").write_text("\n".join(srt)); (out / "captions.vtt").write_text("\n".join(vtt))

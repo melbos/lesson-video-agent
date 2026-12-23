@@ -13,7 +13,7 @@ From a `scenes.json` file (one entry per narration beat, like a production-notes
 1. **Renders each scene** as a 1920×1080 image with headless Chrome, in the Learn WordPress lesson style (see [Style](#style)): title card, section card, bullet slide, code in a light editor window with highlighted lines, file tree, or fallback chain.
 2. **Generates narration** for each scene locally with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (open weights, Apache 2.0). No text is sent to a third-party service. Each scene lasts as long as its narration.
 3. **Writes captions** (SRT and VTT) from the script, and embeds them in the video.
-4. **Assembles** `video.mp4` with ffmpeg, and writes `transcript.md` (the narration with every code file shown as text, as the Video best practices ask) and `thumbnail-text.md` (the title and subtitle to enter in the Figma thumbnail generator).
+4. **Assembles** `video.mp4` with ffmpeg, and writes `transcript.md` (the narration with every code file shown as text, as the Video best practices ask) `thumbnail.png` (a draft thumbnail in the layout of the Figma Video thumbnail generator) and `thumbnail-text.md` (the same title and subtitle, for making or adjusting the thumbnail in Figma).
 5. **Evaluates** the result and writes `eval.md`:
    - transcribes each scene's audio back to text with [faster-whisper](https://github.com/SYSTRAN/faster-whisper) and compares it word by word with the script, flagging scenes above 10% word error rate;
    - checks that highlighted lines contain the code the narration talks about (`must_contain`);
@@ -60,7 +60,9 @@ The first run downloads the Kokoro and Whisper models (about 500 MB in total). T
 .venv/bin/python -m lvideo.build examples/13-theme-template
 ```
 
-Output goes to `examples/13-theme-template/out/`: `video.mp4`, `captions.srt`, `captions.vtt`, `transcript.md`, `thumbnail-text.md`, `eval.md`, and each scene's image and audio. The command exits with code 1 when a check fails.
+Output goes to `examples/13-theme-template/out/`: `video.mp4`, `captions.srt`, `captions.vtt`, `transcript.md`, `thumbnail.png`, `thumbnail-text.md`, `eval.md`, and each scene's image and audio. The command exits with code 1 when a check fails.
+
+To render only the thumbnail, without narration: `python -m lvideo.build examples/13-theme-template --thumbnail-only`.
 
 Options: `--voice <kokoro voice>` (default `af_heart`), `--skip-eval`. Set `CHROME` to use another Chrome binary.
 
@@ -70,6 +72,8 @@ Options: `--voice <kokoro voice>` (default `af_heart`), `--skip-eval`. Set `CHRO
 {
   "title": "Rendering plugin data: Theme template",
   "voice": "af_heart",
+  "thumbnail": { "kind": "lesson", "palette": "optional, each kind has its own", "title": "optional, defaults to the intro heading",
+                 "subtitle": "optional, defaults to the intro kicker" },
   "scenes": [
     { "type": "intro", "kicker": "Intermediate Plugin Developer", "heading": "Rendering plugin data", "narration": "…" },
     { "type": "bullets", "heading": "Learning objectives", "items": ["Recognize…", "Choose…"],
@@ -82,6 +86,21 @@ Options: `--voice <kokoro voice>` (default `af_heart`), `--skip-eval`. Set `CHRO
   ]
 }
 ```
+
+### Thumbnail kinds
+
+`thumbnail.kind` picks a layout from the General and Series frames of the Figma thumbnail generator:
+
+| Kind | Label at the top | Default palette | Title font | Speaker name |
+|---|---|---|---|---|
+| `lesson` (default) | none | `peach` | sans | no |
+| `tutorial` | Tutorial | `white` | sans | no |
+| `workshop` | Online Workshop | `white` | serif | yes |
+| `developer-hours` | Developer Hours (monospace, green logo) | `dark` | sans | yes |
+| `event` | Event (a large W logo bottom right) | `white` | sans | yes |
+| `briefing` | WP Briefing chip and `episode` | `blue` | serif | yes |
+
+`label` replaces the kind's label (for example the event's name), `speaker` adds a name bottom left where the kind allows it, and `episode` sets the episode for `briefing`. Lessons and tutorials leave out any speaker name, as the Learn handbook asks, and no kind shows a photo.
 
 ## Languages
 
@@ -112,7 +131,7 @@ The handbook names no template for slides inside lesson videos, so the slide lay
 - Captions are timed proportionally to text length within each scene, not word by word.
 - Mispronounced function names need a human listening pass.
 - No screen recording or real-time typing yet; the handbook prefers code written in real time where possible.
-- Thumbnails are not generated: the handbook asks for the [Figma thumbnail generator](https://www.figma.com/community/file/1375107797467980582).
+- `thumbnail.png` follows the layout and the four colour palettes (`peach`, `white`, `blue`, `dark`) of the [Figma thumbnail generator](https://www.figma.com/community/file/1375107797467980582), without a face or photo. The handbook asks for thumbnails from that generator, so treat it as a draft and make the final one in Figma if the Training team asks for it.
 
 ## AI use
 
